@@ -3,13 +3,12 @@ package org.firstinspires.ftc.teamcode.robot.subsystems;
 import com.qualcomm.robotcore.hardware.CRServo;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
+import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 
 /**
  * Controller for Secondary Flywheel Motor ("shooter2").
- * Supports REV SPARK Mini Motor Controllers plugged into Servo Ports (CRServo)
- * as well as standard Control Hub Motor Ports (DcMotorEx).
- * Direction: Opposite to shooter1.
+ * Power reduced by half (POWER_MAX = 0.50).
  */
 public class shooter2 {
 
@@ -17,7 +16,7 @@ public class shooter2 {
     private CRServo sparkMiniFlywheel;
 
     public static final double POWER_OFF = 0.0;
-    public static final double POWER_MAX = 1.00;
+    public static final double POWER_MAX = 0.50; // Reduced by half (50% power)
 
     public void init(HardwareMap hardwareMap) {
         // First try initializing as CRServo (REV SPARK Mini plugged into Servo Port)
@@ -38,7 +37,7 @@ public class shooter2 {
             if (motorFlywheel != null) {
                 motorFlywheel.setMotorEnable();
                 motorFlywheel.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
-                motorFlywheel.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
+                motorFlywheel.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
                 motorFlywheel.setDirection(DcMotor.Direction.REVERSE); // Opposite direction
             }
         }
@@ -48,7 +47,7 @@ public class shooter2 {
 
     public void spinForwardMaxSpeed() {
         if (sparkMiniFlywheel != null) {
-            sparkMiniFlywheel.setPower(-POWER_MAX); // Opposite direction (-1.00) on SPARK Mini
+            sparkMiniFlywheel.setPower(-POWER_MAX); // Opposite direction (-0.50) on SPARK Mini
         } else if (motorFlywheel != null) {
             motorFlywheel.setPower(POWER_MAX);
         }
@@ -56,7 +55,7 @@ public class shooter2 {
 
     public void spinReverseMaxSpeed() {
         if (sparkMiniFlywheel != null) {
-            sparkMiniFlywheel.setPower(POWER_MAX); // Opposite direction (+1.00) on SPARK Mini
+            sparkMiniFlywheel.setPower(POWER_MAX); // Opposite direction (+0.50) on SPARK Mini
         } else if (motorFlywheel != null) {
             motorFlywheel.setPower(-POWER_MAX);
         }
