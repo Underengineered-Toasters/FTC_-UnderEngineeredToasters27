@@ -24,10 +24,10 @@ public class DualShooterSubsystem {
     public static double GEAR_RATIO_WHEEL_OVER_MOTOR = 1.0;
 
     // PLACEHOLDER PIDF gains: tune on the robot with the flywheel unloaded first.
-    public static double kF = 0.00005 / ((MAX_MOTOR_RPM / 60.0) * TICKS_PER_REV);
+    public static double kF = 0.0 / ((MAX_MOTOR_RPM / 60.0) * TICKS_PER_REV);
     public static double kP = 0.0;
     public static double kI = 0.0;
-    public static double kD = 0.000357142857;
+    public static double kD = 0.0;
     public static double kfScale = 1.0;
 
     private double targetWheelRPM = 0.0;

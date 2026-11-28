@@ -26,7 +26,8 @@ import org.firstinspires.ftc.teamcode.robot.subsystems.DualShooterSubsystem;
 @TeleOp(name = "Open-Loop Power to RPM", group = "Calibration")
 public class OpenLoopPowerToRpm extends LinearOpMode {
 
-    public static double MOTOR_POWER = 0.51;
+    public static volatile double MOTOR_POWER = 0.51;
+    private double MOTOR_POWER_OFFSET = 0.0;
 
     private boolean enabled = false;
     private String lastSample = "None (press X to record a sample)";
@@ -65,15 +66,14 @@ public class OpenLoopPowerToRpm extends LinearOpMode {
 
             while (opModeIsActive()) {
                 updateControls();
-                MOTOR_POWER = Double.isFinite(MOTOR_POWER)
-                        ? Math.max(0.0, Math.min(1.0, MOTOR_POWER)) : 0.0;
-
-                double appliedPower = enabled ? MOTOR_POWER : 0.0;
+                double requestedPower = MOTOR_POWER + MOTOR_POWER_OFFSET;
+                double appliedPower = enabled ? clipPower(requestedPower) : 0.0;
                 applyPower(shooter, primaryServo, secondaryServo, appliedPower);
                 boolean recordSample = gamepad1.x && !prevX;
                 prevX = gamepad1.x;
 
                 telemetry.addData("Status", enabled ? "RUNNING" : "STOPPED (Press A)");
+                telemetry.addData("Dashboard / D-pad Power", "%.3f", requestedPower);
                 telemetry.addData("Applied Power", "%.3f", appliedPower);
                 if (shooter != null) {
                     double masterRpm = shooter.getMasterWheelRPM();
@@ -119,7 +119,7 @@ public class OpenLoopPowerToRpm extends LinearOpMode {
         if (shooter != null) {
             shooter.setOpenLoopPower(power);
         } else {
-            // Match the forward directions used by the individual shooter subsystems.
+            // Match the reverse directions used by the individual shooter subsystems.
             if (primaryServo != null) primaryServo.setPower(-power);
             if (secondaryServo != null) secondaryServo.setPower(power);
         }
@@ -131,24 +131,27 @@ public class OpenLoopPowerToRpm extends LinearOpMode {
 
         if (gamepad1.b && !prevB) {
             enabled = false;
-            MOTOR_POWER = 0.0;
         }
         prevB = gamepad1.b;
 
-        if (gamepad1.dpad_up && !prevUp) MOTOR_POWER = round3(MOTOR_POWER + 0.05);
+        if (gamepad1.dpad_up && !prevUp) MOTOR_POWER_OFFSET = round3(MOTOR_POWER_OFFSET + 0.05);
         prevUp = gamepad1.dpad_up;
 
-        if (gamepad1.dpad_down && !prevDown) MOTOR_POWER = round3(MOTOR_POWER - 0.05);
+        if (gamepad1.dpad_down && !prevDown) MOTOR_POWER_OFFSET = round3(MOTOR_POWER_OFFSET - 0.05);
         prevDown = gamepad1.dpad_down;
 
-        if (gamepad1.dpad_right && !prevRight) MOTOR_POWER = round3(MOTOR_POWER + 0.01);
+        if (gamepad1.dpad_right && !prevRight) MOTOR_POWER_OFFSET = round3(MOTOR_POWER_OFFSET + 0.01);
         prevRight = gamepad1.dpad_right;
 
-        if (gamepad1.dpad_left && !prevLeft) MOTOR_POWER = round3(MOTOR_POWER - 0.01);
+        if (gamepad1.dpad_left && !prevLeft) MOTOR_POWER_OFFSET = round3(MOTOR_POWER_OFFSET - 0.01);
         prevLeft = gamepad1.dpad_left;
     }
 
     private double round3(double v) {
-        return Math.round(v * 1000.0) / 1000.0;
+        return clipPower(Math.round(v * 1000.0) / 1000.0);
+    }
+
+    private double clipPower(double power) {
+        return Double.isFinite(power) ? Math.max(0.0, Math.min(1.0, power)) : 0.0;
     }
 }
