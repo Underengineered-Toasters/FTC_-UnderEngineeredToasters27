@@ -28,11 +28,27 @@ public class DualShooterSubsystem {
     public static double kP = 0.0;
     public static double kI = 0.0;
     public static double kD = 0.000357142857;
+    public static double kfScale = 1.0;
 
     private double targetWheelRPM = 0.0;
     private double lastError = 0.0;
     private double integralSum = 0.0;
     private double lastTime = 0.0;
+
+    // These values are coming from the Open Loop Power test
+    // Sorted ascending by wheel RPM: { wheelRPM, motorPower }
+    private static final double[][] FEED_FORWARD_TABLE = {
+            { 2200.0, 0.50 },
+            { 2800.0, 0.65 },
+            { 3400.0, 0.80 }
+    };
+
+    public void setTuningGains(double p, double i, double d, double ffScale) {
+        kP = p;
+        kI = i;
+        kD = d;
+        kfScale = ffScale;
+    }
 
     public static DualShooterSubsystem tryCreate(HardwareMap hardwareMap, boolean reverse) {
         if (hardwareMap.tryGet(CRServo.class, "shooter1") != null
@@ -117,8 +133,7 @@ public class DualShooterSubsystem {
         integralSum += error * dt;
         integralSum = Math.max(-500.0, Math.min(500.0, integralSum));
         double derivative = (error - lastError) / dt;
-
-        double feedforward = targetMotorTicksPerSec * kF;
+        double feedforward = targetMotorTicksPerSec * kF * kfScale;
         double pidOutput = (kP * error) + (kI * integralSum) + (kD * derivative);
         double motorPower = Math.max(0.0, Math.min(1.0, feedforward + pidOutput));
 
@@ -194,5 +209,25 @@ public class DualShooterSubsystem {
                 && toleranceRPM >= 0.0
                 && Math.abs(getMasterWheelRPM() - targetWheelRPM) <= toleranceRPM
                 && Math.abs(getFollowerWheelRPM() - targetWheelRPM) <= toleranceRPM;
+    }
+
+    private double lookupFeedForwardPower(double wheelRpm) {
+        if (wheelRpm <= 0.0) return 0.0;
+        double[][] table = FEED_FORWARD_TABLE;
+        if (table == null || table.length == 0) return 0.0;
+        if (table.length == 1 || wheelRpm <= table[0][0]) return table[0][1] * kfScale;
+        if (wheelRpm >= table[table.length - 1][0]) return table[table.length - 1][1] * kfScale;
+
+        for (int i = 1; i < table.length; i++) {
+            if (table[i][0] >= wheelRpm) {
+                double x0 = table[i - 1][0];
+                double x1 = table[i][0];
+                double y0 = table[i - 1][1];
+                double y1 = table[i][1];
+                double t = (wheelRpm - x0) / (x1 - x0);
+                return (y0 + t * (y1 - y0)) * kfScale;
+            }
+        }
+        return table[table.length - 1][1] * kfScale;
     }
 }
