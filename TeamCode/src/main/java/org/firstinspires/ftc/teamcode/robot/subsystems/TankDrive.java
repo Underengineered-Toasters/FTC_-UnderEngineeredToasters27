@@ -51,8 +51,8 @@ import org.firstinspires.ftc.teamcode.messages.DriveCommandMessage;
 import org.firstinspires.ftc.teamcode.messages.PoseMessage;
 import org.firstinspires.ftc.teamcode.messages.TankCommandMessage;
 import org.firstinspires.ftc.teamcode.messages.TankLocalizerInputsMessage;
-import org.firstinspires.ftc.teamcode.robot.Drawing;
-import org.firstinspires.ftc.teamcode.robot.Localizer;
+import org.firstinspires.ftc.teamcode.robot.teleops.Drawing;
+import org.firstinspires.ftc.teamcode.messages.Localizer;
 
 import java.util.ArrayList;
 import java.util.Arrays;

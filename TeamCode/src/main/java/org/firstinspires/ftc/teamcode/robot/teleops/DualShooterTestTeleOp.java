@@ -1,4 +1,4 @@
-package org.firstinspires.ftc.teamcode.robot;
+package org.firstinspires.ftc.teamcode.robot.teleops;
 
 import com.acmerobotics.dashboard.FtcDashboard;
 import com.acmerobotics.dashboard.config.Config;
@@ -9,6 +9,8 @@ import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.teamcode.messages.KinematicsModel;
+import org.firstinspires.ftc.teamcode.robot.subsystems.DualShooterSubsystem;
+import org.firstinspires.ftc.teamcode.robot.subsystems.Robot;
 
 @Config
 @TeleOp(name = "Dual Shooter Odometry Test", group = "Testing")

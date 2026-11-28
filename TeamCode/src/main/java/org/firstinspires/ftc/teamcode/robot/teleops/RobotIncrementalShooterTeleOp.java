@@ -1,7 +1,7 @@
-package org.firstinspires.ftc.teamcode.robot;
+package org.firstinspires.ftc.teamcode.robot.teleops;
 
-import static org.firstinspires.ftc.teamcode.robot.DualShooterKinematics.BLUE_HIVE_1_POSITION;
-import static org.firstinspires.ftc.teamcode.robot.DualShooterKinematics.BLUE_HIVE_2_POSITION;
+import static org.firstinspires.ftc.teamcode.robot.teleops.DualShooterKinematics.BLUE_HIVE_1_POSITION;
+import static org.firstinspires.ftc.teamcode.robot.teleops.DualShooterKinematics.BLUE_HIVE_2_POSITION;
 
 import com.acmerobotics.dashboard.config.Config;
 import com.acmerobotics.roadrunner.Vector2d;
@@ -12,6 +12,8 @@ import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.teamcode.messages.KinematicsModel;
+import org.firstinspires.ftc.teamcode.robot.subsystems.DualShooterSubsystem;
+import org.firstinspires.ftc.teamcode.robot.subsystems.Robot;
 import org.firstinspires.ftc.vision.apriltag.AprilTagDetection;
 
 import java.util.List;

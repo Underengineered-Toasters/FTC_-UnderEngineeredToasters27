@@ -2,7 +2,7 @@ package org.firstinspires.ftc.teamcode.messages;
 
 import com.acmerobotics.roadrunner.Vector2d;
 
-import org.firstinspires.ftc.teamcode.robot.DualShooterKinematics;
+import org.firstinspires.ftc.teamcode.robot.teleops.DualShooterKinematics;
 
 public final class KinematicsModel {
     private final Vector2d botPose;

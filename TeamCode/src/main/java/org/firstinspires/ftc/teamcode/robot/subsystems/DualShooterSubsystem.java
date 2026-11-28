@@ -1,4 +1,4 @@
-package org.firstinspires.ftc.teamcode.robot;
+package org.firstinspires.ftc.teamcode.robot.subsystems;
 
 import com.acmerobotics.dashboard.config.Config;
 import com.qualcomm.robotcore.hardware.CRServo;
@@ -34,7 +34,7 @@ public class DualShooterSubsystem {
     private double integralSum = 0.0;
     private double lastTime = 0.0;
 
-    static DualShooterSubsystem tryCreate(HardwareMap hardwareMap, boolean reverse) {
+    public static DualShooterSubsystem tryCreate(HardwareMap hardwareMap, boolean reverse) {
         if (hardwareMap.tryGet(CRServo.class, "shooter1") != null
                 || hardwareMap.tryGet(CRServo.class, "shooter") != null
                 || hardwareMap.tryGet(CRServo.class, "shooter2") != null) {
@@ -71,7 +71,7 @@ public class DualShooterSubsystem {
         timer = new ElapsedTime();
     }
 
-    void setReverse(boolean reverse) {
+    public void setReverse(boolean reverse) {
         // The belted motors face opposite ways. Reverse both directions together.
         DcMotorSimple.Direction masterDirection = reverse
                 ? DcMotorSimple.Direction.REVERSE : DcMotorSimple.Direction.FORWARD;
@@ -134,6 +134,20 @@ public class DualShooterSubsystem {
 
         lastError = error;
         lastTime = currentTime;
+    }
+
+    /**
+     * Drives both belted motors at the same raw power, bypassing the PIDF loop.
+     * Clears any closed-loop target; do not call {@link #update()} while using this.
+     */
+    public void setOpenLoopPower(double power) {
+        double clamped = Double.isFinite(power) ? Math.max(-1.0, Math.min(1.0, power)) : 0.0;
+        targetWheelRPM = 0.0;
+        integralSum = 0.0;
+        lastError = 0.0;
+        lastTime = timer.seconds();
+        masterMotor.setPower(clamped);
+        followerMotor.setPower(clamped);
     }
 
     public void stop() {

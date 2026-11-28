@@ -1,4 +1,4 @@
-package org.firstinspires.ftc.teamcode.robot;
+package org.firstinspires.ftc.teamcode.robot.subsystems;
 
 import com.qualcomm.hardware.rev.RevHubOrientationOnRobot;
 import com.qualcomm.robotcore.hardware.DcMotor;
@@ -7,11 +7,7 @@ import com.qualcomm.robotcore.hardware.IMU;
 import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.robotcore.hardware.TouchSensor;
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
-import org.firstinspires.ftc.teamcode.robot.subsystems.Shooter;
-import org.firstinspires.ftc.teamcode.robot.subsystems.intake;
-import org.firstinspires.ftc.teamcode.robot.subsystems.shooter1;
-import org.firstinspires.ftc.teamcode.robot.subsystems.shooter2;
-import org.firstinspires.ftc.teamcode.robot.subsystems.turret;
+import org.firstinspires.ftc.teamcode.robot.teleops.AprilTagVision;
 import org.firstinspires.ftc.vision.apriltag.AprilTagDetection;
 
 import java.util.Collections;
@@ -19,7 +15,7 @@ import java.util.List;
 
 public class Robot {
 
-    public intake intakeSystem = new intake();
+    public Intake intakeSystem = new Intake();
 
     // Dual shooter motor subsystems
     public shooter1 shooter1System = new shooter1(); // Motor Port 2 / Servo Port ("shooter1")

@@ -1,9 +1,10 @@
-package org.firstinspires.ftc.teamcode.robot;
+package org.firstinspires.ftc.teamcode.robot.teleops;
 
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotor;
 
+import org.firstinspires.ftc.teamcode.robot.subsystems.DualShooterSubsystem;
 import org.firstinspires.ftc.teamcode.robot.subsystems.shooter1;
 import org.firstinspires.ftc.teamcode.robot.subsystems.shooter2;
 

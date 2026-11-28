@@ -1,4 +1,4 @@
-package org.firstinspires.ftc.teamcode.robot;
+package org.firstinspires.ftc.teamcode.robot.teleops;
 
 import com.acmerobotics.roadrunner.Vector2d;
 
@@ -83,7 +83,7 @@ public class DualShooterKinematics {
         return getTargetRPM(kinematicsModel, GRAVITY_IN_PER_SEC2, SLIP_FACTOR);
     }
 
-    static double getTargetRPM(KinematicsModel kinematicsModel, double gravity, double slipFactor) {
+    public static double getTargetRPM(KinematicsModel kinematicsModel, double gravity, double slipFactor) {
         double heightDifference = kinematicsModel.getTargetHiveHeightInInches()
                 - kinematicsModel.getShooterHeightInInches();
         double ballSpeed = calculateExitVelocity(kinematicsModel.getHorizontalDistanceInches(),
