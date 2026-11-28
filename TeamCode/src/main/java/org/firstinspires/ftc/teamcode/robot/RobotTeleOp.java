@@ -1,5 +1,8 @@
 package org.firstinspires.ftc.teamcode.robot;
 
+import com.acmerobotics.dashboard.config.Config;
+import com.qualcomm.robotcore.hardware.CRServo;
+import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 
@@ -7,6 +10,7 @@ import org.firstinspires.ftc.vision.apriltag.AprilTagDetection;
 
 import java.util.List;
 
+@Config
 @TeleOp(name = "Robot TeleOp", group = "Main")
 public class RobotTeleOp extends LinearOpMode {
 
@@ -24,10 +28,19 @@ public class RobotTeleOp extends LinearOpMode {
     private static final double P_DRIVE_GAIN = 0.03;
     private static final double P_TURN_GAIN  = 0.02;
 
+    public static double SHOOTER_TARGET_RPM = 5000;
+    // Estimated flywheel RPM at full power. Calibrate using a tachometer.
+    public static double SERVO_SHOOTER_FULL_POWER_RPM = 6000.0;
+
     @Override
     public void runOpMode() {
 
         robot.init(hardwareMap);
+        boolean servoShooters = (hardwareMap.tryGet(CRServo.class, "shooter1") != null
+                || hardwareMap.tryGet(CRServo.class, "shooter") != null)
+                && hardwareMap.tryGet(CRServo.class, "shooter2") != null;
+        String shooterStatus = servoShooters ? "Servo-port power (no RPM feedback)"
+                : "Open-loop power (check shooter port configuration)";
 
         telemetry.addLine("==============================");
         telemetry.addLine("       ROBOT INITIALIZED");
@@ -37,15 +50,23 @@ public class RobotTeleOp extends LinearOpMode {
         telemetry.addLine("LB / RB       = Camera AprilTag Auto-Align");
         telemetry.addLine("D-Pad Left/Right = Rotate Turret 360°");
         telemetry.addLine("Left Trigger  = Run Intake (Port 2)");
-        telemetry.addLine("Right Trigger = Shoot (Shooter 1 & 2 at 100%)");
+        telemetry.addLine("Right Trigger = Shoot (reverse) + Run Transfer");
+        telemetry.addData("Shooter Status", shooterStatus);
         telemetry.addLine("Y Button      = Toggle Intake Direction");
         telemetry.addLine("A Button      = Match Loader Servo DOWN 90°");
-        telemetry.addLine("X Button      = Direct Intake OUT (Reverse)");
+        telemetry.addLine("X Button      = Reverse Intake");
         telemetry.update();
+
+        DcMotor transfer = hardwareMap.tryGet(DcMotor.class, "transfer");
+        if (transfer != null) {
+            transfer.setPower(0.0);
+            transfer.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+        }
 
         waitForStart();
 
         if (isStopRequested()) {
+            stopShooter();
             robot.close();
             return;
         }
@@ -56,7 +77,7 @@ public class RobotTeleOp extends LinearOpMode {
 
             double drive  = -gamepad1.left_stick_y;
             double strafe = gamepad1.left_stick_x;
-            double turn   = -gamepad1.right_stick_x;
+            double turn   = gamepad1.right_stick_x;
 
             // ==================================
             // CAMERA APRILTAG AUTO-ALIGNMENT (LB / RB)
@@ -152,13 +173,17 @@ public class RobotTeleOp extends LinearOpMode {
             double shooterTrigger = Math.max(gamepad1.right_trigger, gamepad2.right_trigger);
             boolean buttonX       = gamepad1.x || gamepad2.x;
 
-            // SHOOTER CONTROL (Right Trigger)
-            if (shooterTrigger > 0.05) {
-                robot.shooter1System.spinForwardMaxSpeed();
-                robot.shooter2System.spinForwardMaxSpeed();
-            } else {
-                robot.shooter1System.spinDown();
-                robot.shooter2System.spinDown();
+            // SHOOTER AND TRANSFER CONTROL (Right Trigger)
+            boolean shootPressed = shooterTrigger > 0.05;
+            double targetRPM = shootPressed ? SHOOTER_TARGET_RPM : 0.0;
+            double fullPowerRPM = SERVO_SHOOTER_FULL_POWER_RPM;
+            double reversePower = Double.isFinite(targetRPM) && Double.isFinite(fullPowerRPM)
+                    && fullPowerRPM > 0.0 ? targetRPM / fullPowerRPM : 0.0;
+            robot.shooter1System.setReversePower(reversePower);
+            robot.shooter2System.setReversePower(reversePower);
+
+            if (transfer != null) {
+                transfer.setPower(shootPressed ? 0.80 : 0.0);
             }
 
             // INTAKE CONTROL (Left Trigger / Button X)
@@ -198,8 +223,10 @@ public class RobotTeleOp extends LinearOpMode {
             telemetry.addData("Intake Power", "%.2f", robot.intakeSystem.getPower());
 
             telemetry.addLine("------------------------------");
-            telemetry.addData("Shooter 1 Power", "%.2f", robot.shooter1System.getCurrentPower());
-            telemetry.addData("Shooter 2 Power", "%.2f", robot.shooter2System.getCurrentPower());
+            telemetry.addData("Shooter Status", shooterStatus);
+            telemetry.addData("Shooter Target (open loop)", "%.2f RPM", targetRPM);
+            telemetry.addData("Shooter Power", "1: %.2f | 2: %.2f",
+                    robot.shooter1System.getCurrentPower(), robot.shooter2System.getCurrentPower());
 
             telemetry.addLine("------------------------------");
             telemetry.addData("Match Loader Servo (A)", matchLoaderDown ? "DOWN (90°)" : "UP (Rest)");
@@ -225,9 +252,16 @@ public class RobotTeleOp extends LinearOpMode {
         }
 
         robot.intakeSystem.stopIntake();
-        robot.shooter1System.spinDown();
-        robot.shooter2System.spinDown();
+        stopShooter();
+        if (transfer != null) {
+            transfer.setPower(0.0);
+        }
         robot.turretSystem.stopTurret();
         robot.close();
+    }
+
+    private void stopShooter() {
+        robot.shooter1System.spinDown();
+        robot.shooter2System.spinDown();
     }
 }

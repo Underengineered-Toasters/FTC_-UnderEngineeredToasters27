@@ -3,9 +3,12 @@ package org.firstinspires.ftc.teamcode.robot;
 import com.acmerobotics.dashboard.FtcDashboard;
 import com.acmerobotics.dashboard.config.Config;
 import com.acmerobotics.dashboard.telemetry.TelemetryPacket;
+import com.acmerobotics.roadrunner.Vector2d;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.util.ElapsedTime;
+
+import org.firstinspires.ftc.teamcode.messages.KinematicsModel;
 
 @Config
 @TeleOp(name = "Dual Shooter Odometry Test", group = "Testing")
@@ -41,7 +44,7 @@ public class DualShooterTestTeleOp extends LinearOpMode {
         boolean feederAvailable = robot.matchLoaderServo != null;
 
         DualShooterSubsystem shooter =
-                new DualShooterSubsystem(hardwareMap, "leftShooter", "rightShooter");
+                new DualShooterSubsystem(hardwareMap, "shooter1", "shooter2");
 
         // Pedro coordinates use the field corner as (0,0). With the robot flush in that
         // corner, the centered IMU is 9 inches from both walls. Forward faces the lower wall.
@@ -115,10 +118,10 @@ public class DualShooterTestTeleOp extends LinearOpMode {
                         - SHOOTER_OFFSET_FROM_ROBOT_CENTER_INCHES * Math.sin(headingRadians);
 
                 double robotCenterDistanceToHiveInches = robot.getDistanceTo(hiveXInches, hiveYInches);
-                double shooterDistanceInches = Math.hypot(
-                        hiveXInches - shooterXInches,
-                        hiveYInches - shooterYInches
-                );
+                KinematicsModel kinematicsModel = new KinematicsModel(
+                        new Vector2d(shooterXInches, shooterYInches),
+                        new Vector2d(hiveXInches, hiveYInches));
+                double shooterDistanceInches = kinematicsModel.getHorizontalDistanceInches();
 
                 double requestedRPM = 0.0;
                 String controlMode = "Stopped";
@@ -129,7 +132,7 @@ public class DualShooterTestTeleOp extends LinearOpMode {
                     requestedRPM = maxWheelRPM * gamepad1.right_trigger;
                     controlMode = "Manual trigger";
                 } else if (gamepad1.left_trigger > TRIGGER_DEADBAND) {
-                    requestedRPM = DualShooterKinematics.getTargetRPM(shooterDistanceInches);
+                    requestedRPM = DualShooterKinematics.getTargetRPM(kinematicsModel);
                     controlMode = "Odometry distance";
                 }
 
