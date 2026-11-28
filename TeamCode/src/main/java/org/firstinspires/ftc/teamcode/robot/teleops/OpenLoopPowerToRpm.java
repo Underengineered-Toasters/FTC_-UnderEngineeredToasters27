@@ -5,13 +5,14 @@ import com.acmerobotics.dashboard.config.Config;
 import com.acmerobotics.dashboard.telemetry.MultipleTelemetry;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
+import com.qualcomm.robotcore.hardware.CRServo;
 
 import org.firstinspires.ftc.teamcode.robot.subsystems.DualShooterSubsystem;
 
 /**
  * Open-loop power-to-RPM test OpMode for the belted dual shooter.
- * Drives both motors through {@link DualShooterSubsystem} at the same raw power (no PIDF)
- * so you can measure steady-state wheel RPM per power level, e.g. to fit kF.
+ * Commands the same power magnitude to each configured shooter without PIDF.
+ * Encoder hardware reports wheel RPM. Servo-port controllers require an external tachometer.
  * Adjust MOTOR_POWER live in FTC Dashboard or via Gamepad 1 D-Pad.
  *
  * Controls:
@@ -19,17 +20,16 @@ import org.firstinspires.ftc.teamcode.robot.subsystems.DualShooterSubsystem;
  *  - Gamepad 1 B: Stop shooter and zero MOTOR_POWER
  *  - Gamepad 1 D-Pad Up / Down: Adjust power by +/- 0.05
  *  - Gamepad 1 D-Pad Right / Left: Adjust power by +/- 0.01
- *  - Gamepad 1 X: Log current (power, RPM) data point to telemetry
+ *  - Gamepad 1 X: Record current power and encoder RPM when available
  */
 @Config
 @TeleOp(name = "Open-Loop Power to RPM", group = "Calibration")
 public class OpenLoopPowerToRpm extends LinearOpMode {
 
-    public static double MOTOR_POWER = 0.0;
+    public static double MOTOR_POWER = 0.51;
 
-    private DualShooterSubsystem shooter;
     private boolean enabled = false;
-    private String lastSample = "None (press X to record power -> RPM)";
+    private String lastSample = "None (press X to record a sample)";
 
     private boolean prevA = false, prevB = false, prevX = false;
     private boolean prevUp = false, prevDown = false, prevLeft = false, prevRight = false;
@@ -38,46 +38,91 @@ public class OpenLoopPowerToRpm extends LinearOpMode {
     public void runOpMode() {
         telemetry = new MultipleTelemetry(telemetry, FtcDashboard.getInstance().getTelemetry());
 
-        shooter = DualShooterSubsystem.tryCreate(hardwareMap, false);
-        if (shooter == null) {
-            telemetry.addLine("ERROR: dual shooter motors not found.");
-            telemetry.addLine("Expected DcMotors 'shooter1' (or 'shooter') and 'shooter2'.");
+        CRServo primaryServo = hardwareMap.tryGet(CRServo.class, "shooter1");
+        if (primaryServo == null) {
+            primaryServo = hardwareMap.tryGet(CRServo.class, "shooter");
+        }
+        CRServo secondaryServo = hardwareMap.tryGet(CRServo.class, "shooter2");
+        DualShooterSubsystem shooter = DualShooterSubsystem.tryCreate(hardwareMap, true);
+        if (shooter == null && primaryServo == null && secondaryServo == null) {
+            telemetry.addLine("No shooter found. Check the active Control Hub configuration.");
+            telemetry.addLine("Use CRServo or encoder DC motor entries named shooter1 and shooter2.");
             telemetry.update();
             waitForStart();
             return;
         }
-        waitForStart();
 
-        while (opModeIsActive()) {
-            updateControls();
-            MOTOR_POWER = Math.max(0.0, Math.min(1.0, MOTOR_POWER));
-
-            double appliedPower = enabled ? MOTOR_POWER : 0.0;
-            shooter.setOpenLoopPower(appliedPower);
-
-            double masterRpm = shooter.getMasterWheelRPM();
-            double followerRpm = shooter.getFollowerWheelRPM();
-            double avgRpm = shooter.getCurrentWheelRPM();
-
-            if (gamepad1.x && !prevX) {
-                lastSample = String.format("power=%.3f -> %.1f RPM (M %.1f / F %.1f)",
-                        appliedPower, avgRpm, masterRpm, followerRpm);
+        try {
+            applyPower(shooter, primaryServo, secondaryServo, 0.0);
+            if (shooter == null) {
+                telemetry.addData("Servo-port shooters", "1: %s | 2: %s",
+                        primaryServo != null ? "mapped" : "missing",
+                        secondaryServo != null ? "mapped" : "missing");
+                telemetry.addLine("Use a tachometer for actual wheel RPM.");
+                telemetry.update();
             }
-            prevX = gamepad1.x;
+            waitForStart();
 
-            telemetry.addData("Status", enabled ? "RUNNING" : "STOPPED (Press A)");
-            telemetry.addData("Applied Power", "%.3f", appliedPower);
-            telemetry.addData("Wheel RPM (avg)", "%.1f", avgRpm);
-            telemetry.addData("Master / Follower RPM", "%.1f / %.1f", masterRpm, followerRpm);
-            telemetry.addData("Master / Follower Power", "%.3f / %.3f",
-                    shooter.getMasterPower(), shooter.getFollowerPower());
-            telemetry.addData("Gear Ratio (wheel/motor)", "%.3f",
-                    DualShooterSubsystem.GEAR_RATIO_WHEEL_OVER_MOTOR);
-            telemetry.addData("Last Recorded Sample", lastSample);
-            telemetry.update();
+            while (opModeIsActive()) {
+                updateControls();
+                MOTOR_POWER = Double.isFinite(MOTOR_POWER)
+                        ? Math.max(0.0, Math.min(1.0, MOTOR_POWER)) : 0.0;
+
+                double appliedPower = enabled ? MOTOR_POWER : 0.0;
+                applyPower(shooter, primaryServo, secondaryServo, appliedPower);
+                boolean recordSample = gamepad1.x && !prevX;
+                prevX = gamepad1.x;
+
+                telemetry.addData("Status", enabled ? "RUNNING" : "STOPPED (Press A)");
+                telemetry.addData("Applied Power", "%.3f", appliedPower);
+                if (shooter != null) {
+                    double masterRpm = shooter.getMasterWheelRPM();
+                    double followerRpm = shooter.getFollowerWheelRPM();
+                    double avgRpm = (masterRpm + followerRpm) / 2.0;
+                    telemetry.addData("Wheel RPM (avg)", "%.1f", avgRpm);
+                    telemetry.addData("Master / Follower RPM", "%.1f / %.1f", masterRpm, followerRpm);
+                    double masterPower = shooter.getMasterPower();
+                    double followerPower = shooter.getFollowerPower();
+                    telemetry.addData("Master / Follower Power", "%.3f / %.3f",
+                            masterPower, followerPower);
+                    telemetry.addData("Gear Ratio (wheel/motor)", "%.3f",
+                            DualShooterSubsystem.GEAR_RATIO_WHEEL_OVER_MOTOR);
+                    if (recordSample) {
+                        lastSample = String.format(
+                                "Command %.3f | M/F power %.3f / %.3f | Avg %.1f RPM (M %.1f / F %.1f)",
+                                appliedPower, masterPower, followerPower, avgRpm, masterRpm, followerRpm);
+                    }
+                } else {
+                    String primaryPower = primaryServo == null
+                            ? "Not mapped" : String.format("%.3f", primaryServo.getPower());
+                    String secondaryPower = secondaryServo == null
+                            ? "Not mapped" : String.format("%.3f", secondaryServo.getPower());
+                    telemetry.addData("Servo 1 Power", primaryPower);
+                    telemetry.addData("Servo 2 Power", secondaryPower);
+                    telemetry.addLine("RPM unavailable through servo ports. Use a tachometer.");
+                    if (recordSample) {
+                        lastSample = String.format(
+                                "Command %.3f | Servo 1 %s | Servo 2 %s | RPM: use tachometer",
+                                appliedPower, primaryPower, secondaryPower);
+                    }
+                }
+                telemetry.addData("Last Recorded Sample", lastSample);
+                telemetry.update();
+            }
+        } finally {
+            applyPower(shooter, primaryServo, secondaryServo, 0.0);
         }
+    }
 
-        shooter.stop();
+    private void applyPower(DualShooterSubsystem shooter, CRServo primaryServo,
+                            CRServo secondaryServo, double power) {
+        if (shooter != null) {
+            shooter.setOpenLoopPower(power);
+        } else {
+            // Match the forward directions used by the individual shooter subsystems.
+            if (primaryServo != null) primaryServo.setPower(-power);
+            if (secondaryServo != null) secondaryServo.setPower(power);
+        }
     }
 
     private void updateControls() {
