@@ -34,6 +34,19 @@ public class DualShooterSubsystem {
     private double lastTime = 0.0;
 
     public DualShooterSubsystem(HardwareMap hardwareMap, String motor1Name, String motor2Name) {
+        this(hardwareMap, motor1Name, motor2Name, false);
+    }
+
+    /**
+     * @param motorsFaceOppositeDirections true when the motors are mounted so opposite shaft
+     *                                     directions are needed to drive a shared belt correctly.
+     */
+    public DualShooterSubsystem(
+            HardwareMap hardwareMap,
+            String motor1Name,
+            String motor2Name,
+            boolean motorsFaceOppositeDirections
+    ) {
         masterMotor = hardwareMap.get(DcMotorEx.class, motor1Name);
         followerMotor = hardwareMap.get(DcMotorEx.class, motor2Name);
 
@@ -46,10 +59,10 @@ public class DualShooterSubsystem {
         masterMotor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
         followerMotor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
 
-        // BOTH MOTORS SHARE A BELT: THEY MUST SPIN IN THE SAME DIRECTION!
         masterMotor.setDirection(DcMotorSimple.Direction.FORWARD);
-        followerMotor.setDirection(DcMotorSimple.Direction.FORWARD);
-        // Note: If the ball shoots backwards into the robot, change BOTH to REVERSE.
+        followerMotor.setDirection(motorsFaceOppositeDirections
+                ? DcMotorSimple.Direction.REVERSE
+                : DcMotorSimple.Direction.FORWARD);
 
         timer = new ElapsedTime();
     }

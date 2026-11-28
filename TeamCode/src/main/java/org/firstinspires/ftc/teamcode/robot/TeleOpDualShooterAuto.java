@@ -1,7 +1,10 @@
 package org.firstinspires.ftc.teamcode.robot;
 
+import com.acmerobotics.dashboard.FtcDashboard;
+import com.acmerobotics.dashboard.telemetry.MultipleTelemetry;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
+
 @TeleOp(name="Dual-Wheel Auto-Aim Shooter", group="TeleOp")
 @SuppressWarnings("unused") // FTC discovers OpModes through their annotations.
 public class TeleOpDualShooterAuto extends LinearOpMode {
@@ -12,6 +15,7 @@ public class TeleOpDualShooterAuto extends LinearOpMode {
 
     @Override
     public void runOpMode() {
+        telemetry = new MultipleTelemetry(telemetry, FtcDashboard.getInstance().getTelemetry());
         DualShooterSubsystem shooter;
 
         // Configure these two motor names in your Driver Station phone configuration:
