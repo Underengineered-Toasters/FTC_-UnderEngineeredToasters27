@@ -5,7 +5,7 @@ import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 
 import org.firstinspires.ftc.teamcode.messages.KinematicsModel;
-import org.firstinspires.ftc.teamcode.robot.subsystems.DualShooterSubsystem;
+import org.firstinspires.ftc.teamcode.robot.subsystems.EncoderDualShooterSubsystem;
 
 @TeleOp(name="Dual-Wheel Auto-Aim Shooter", group="TeleOp")
 @SuppressWarnings("unused") // FTC discovers OpModes through their annotations.
@@ -17,11 +17,11 @@ public class TeleOpDualShooterAuto extends LinearOpMode {
 
     @Override
     public void runOpMode() {
-        DualShooterSubsystem shooter;
+        EncoderDualShooterSubsystem shooter;
 
         // Configure these two motor names in your Driver Station phone configuration:
         // "shooter1" and "shooter2" (same names used by Shooter/shooter1/shooter2)
-        shooter = new DualShooterSubsystem(hardwareMap, "shooter1", "shooter2");
+        shooter = new EncoderDualShooterSubsystem(hardwareMap, "shooter1", "shooter2");
 
         telemetry.addLine("Dual 6000 RPM Shooter Initialized.");
         telemetry.update();

@@ -12,7 +12,7 @@ import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.teamcode.messages.KinematicsModel;
-import org.firstinspires.ftc.teamcode.robot.subsystems.DualShooterSubsystem;
+import org.firstinspires.ftc.teamcode.robot.subsystems.EncoderDualShooterSubsystem;
 import org.firstinspires.ftc.teamcode.robot.subsystems.Robot;
 import org.firstinspires.ftc.vision.apriltag.AprilTagDetection;
 
@@ -72,7 +72,7 @@ public class RobotIncrementalShooterTeleOp extends LinearOpMode {
         boolean servoShooters = (hardwareMap.tryGet(CRServo.class, "shooter1") != null
                 || hardwareMap.tryGet(CRServo.class, "shooter") != null)
                 && hardwareMap.tryGet(CRServo.class, "shooter2") != null;
-        DualShooterSubsystem shooter = DualShooterSubsystem.tryCreate(hardwareMap, true);
+        EncoderDualShooterSubsystem shooter = EncoderDualShooterSubsystem.tryCreate(hardwareMap, true);
         String shooterStatus = shooter != null ? "Encoder PIDF"
                 : servoShooters ? "Servo-port power (no RPM feedback)"
                 : "Open-loop power (check shooter port configuration)";
@@ -236,7 +236,7 @@ public class RobotIncrementalShooterTeleOp extends LinearOpMode {
             final double calculatedRPM = DualShooterKinematics.getTargetRPM(
                     preset, SHEET_GRAVITY_IN_PER_SEC2, SHEET_SLIP_FACTOR);
             double fullPowerRPM = shooter == null ? SERVO_SHOOTER_FULL_POWER_RPM
-                    : DualShooterSubsystem.MAX_MOTOR_RPM * DualShooterSubsystem.GEAR_RATIO_WHEEL_OVER_MOTOR;
+                    : EncoderDualShooterSubsystem.MAX_MOTOR_RPM * EncoderDualShooterSubsystem.GEAR_RATIO_WHEEL_OVER_MOTOR;
             boolean validTarget = Double.isFinite(calculatedRPM) && calculatedRPM > 0.0
                     && Double.isFinite(fullPowerRPM) && calculatedRPM <= fullPowerRPM;
             if (shotState == ShotState.SHOOTING
@@ -365,7 +365,7 @@ public class RobotIncrementalShooterTeleOp extends LinearOpMode {
         robot.close();
     }
 
-    private void stopShooter(DualShooterSubsystem shooter) {
+    private void stopShooter(EncoderDualShooterSubsystem shooter) {
         if (shooter != null) {
             shooter.stop();
         } else {

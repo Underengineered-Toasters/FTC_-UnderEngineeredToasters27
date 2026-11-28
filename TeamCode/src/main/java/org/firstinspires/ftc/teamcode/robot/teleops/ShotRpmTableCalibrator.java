@@ -6,7 +6,7 @@ import com.acmerobotics.dashboard.telemetry.MultipleTelemetry;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 
-import org.firstinspires.ftc.teamcode.robot.subsystems.DualShooterSubsystem;
+import org.firstinspires.ftc.teamcode.robot.subsystems.EncoderDualShooterSubsystem;
 
 @Config
 @TeleOp(name = "Shot RPM Table Calibrator", group = "Calibration")
@@ -22,7 +22,7 @@ public class ShotRpmTableCalibrator extends LinearOpMode {
     public static double KD = 0.0;
     public static double KF_SCALE = 1.0;
 
-    private DualShooterSubsystem shooter;
+    private EncoderDualShooterSubsystem shooter;
     private boolean enabled = false;
     private String lastSample = "None (press X to record distance/spot -> target RPM)";
 
@@ -33,7 +33,7 @@ public class ShotRpmTableCalibrator extends LinearOpMode {
     public void runOpMode() {
         telemetry = new MultipleTelemetry(telemetry, FtcDashboard.getInstance().getTelemetry());
 
-        shooter = DualShooterSubsystem.tryCreate(hardwareMap, false);
+        shooter = EncoderDualShooterSubsystem.tryCreate(hardwareMap, false);
         if (shooter == null) {
             telemetry.addLine("ERROR: dual shooter motors not found.");
             telemetry.addLine("Expected DcMotors 'shooter1' (or 'shooter') and 'shooter2'.");

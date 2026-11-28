@@ -4,7 +4,7 @@ import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotor;
 
-import org.firstinspires.ftc.teamcode.robot.subsystems.DualShooterSubsystem;
+import org.firstinspires.ftc.teamcode.robot.subsystems.EncoderDualShooterSubsystem;
 import org.firstinspires.ftc.teamcode.robot.subsystems.shooter1;
 import org.firstinspires.ftc.teamcode.robot.subsystems.shooter2;
 
@@ -31,7 +31,7 @@ public class ShooterTeleOp extends LinearOpMode {
         right.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
 
         // Initialize both shooter subsystems
-        DualShooterSubsystem shooter = DualShooterSubsystem.tryCreate(hardwareMap, false);
+        EncoderDualShooterSubsystem shooter = EncoderDualShooterSubsystem.tryCreate(hardwareMap, false);
         if (shooter == null) {
             shooter1System.init(hardwareMap);
             shooter2System.init(hardwareMap);
@@ -72,8 +72,8 @@ public class ShooterTeleOp extends LinearOpMode {
                     shooter.setReverse(reverseRequested);
                     reversed = reverseRequested;
                 }
-                double maxWheelRPM = DualShooterSubsystem.MAX_MOTOR_RPM
-                        * DualShooterSubsystem.GEAR_RATIO_WHEEL_OVER_MOTOR;
+                double maxWheelRPM = EncoderDualShooterSubsystem.MAX_MOTOR_RPM
+                        * EncoderDualShooterSubsystem.GEAR_RATIO_WHEEL_OVER_MOTOR;
                 shooter.setTargetRPM(running ? maxWheelRPM : 0.0);
                 shooter.update();
             } else if (forwardRequested) {
