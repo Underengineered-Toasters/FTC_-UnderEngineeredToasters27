@@ -6,7 +6,6 @@ import static org.firstinspires.ftc.teamcode.robot.teleops.DualShooterKinematics
 import com.acmerobotics.dashboard.config.Config;
 import com.acmerobotics.roadrunner.Vector2d;
 import com.qualcomm.robotcore.hardware.CRServo;
-import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.util.ElapsedTime;
@@ -22,7 +21,6 @@ import java.util.List;
 @TeleOp(name = "Robot Incremental Shooter TeleOp", group = "Main")
 public class RobotIncrementalShooterTeleOp extends LinearOpMode {
 
-    public static final double TRANSFER_MOTOR_POWER = 0.80;
     private final Robot robot = new Robot();
 
     // Intake direction state
@@ -92,12 +90,6 @@ public class RobotIncrementalShooterTeleOp extends LinearOpMode {
         telemetry.addLine("A Button      = Match Loader Servo DOWN 90°");
         telemetry.addLine("X Button      = Reverse Intake");
         telemetry.update();
-
-        DcMotor transfer = hardwareMap.tryGet(DcMotor.class, "transfer");
-        if (transfer != null) {
-            transfer.setPower(0.0);
-            transfer.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
-        }
 
         waitForStart();
 
@@ -262,9 +254,7 @@ public class RobotIncrementalShooterTeleOp extends LinearOpMode {
                 robot.shooter2System.setReversePower(finalShooterPower);
             }
 
-            if (transfer != null) {
-                transfer.setPower(shooting ? TRANSFER_MOTOR_POWER : 0.0);
-            }
+            robot.intakeSystem.setTransferRunning(shooting);
 
             // INTAKE CONTROL (Left Trigger / Button X)
             if (buttonX) {
@@ -358,9 +348,7 @@ public class RobotIncrementalShooterTeleOp extends LinearOpMode {
 
         robot.intakeSystem.stopIntake();
         stopShooter(shooter);
-        if (transfer != null) {
-            transfer.setPower(0.0);
-        }
+        robot.intakeSystem.setTransferRunning(false);
         robot.turretSystem.stopTurret();
         robot.close();
     }

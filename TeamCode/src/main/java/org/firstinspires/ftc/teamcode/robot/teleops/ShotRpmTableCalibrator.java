@@ -10,6 +10,7 @@ import com.qualcomm.robotcore.util.Range;
 import com.qualcomm.robotcore.util.RobotLog;
 
 import org.firstinspires.ftc.teamcode.robot.subsystems.DualShooterSubsystem;
+import org.firstinspires.ftc.teamcode.robot.subsystems.Intake;
 import org.firstinspires.ftc.teamcode.robot.subsystems.RpmPowerLookupTable;
 
 import java.util.ArrayList;
@@ -20,12 +21,16 @@ import java.util.Locale;
 /**
  * Calibration OpMode to build a Distance -> RPM lookup table using a baseline RPM -> Power
  * feedforward table and live-tunable PIDF gains.
+ * TARGET_RPM can also be edited live in FTC Dashboard.
  *
  * Controls (Gamepad 1):
- *  - A: Toggle shooter ON / OFF
- *  - B: Stop shooter & reset PIDF integrator
- *  - D-Pad Up / Down: Adjust TARGET_RPM by +/- 50 RPM
- *  - D-Pad Right / Left: Adjust DISTANCE by +/- 6 units (e.g., inches)
+ *  - A: Toggle shooter, intake, and transfer ON / OFF
+ *  - B: Stop shooter, intake, and transfer and reset the PIDF integrator
+ *  - D-Pad Up / Down: Adjust target RPM by +/- 50
+ *  - D-Pad Left / Right: Decrease / increase kP by 0.00001
+ *  - Left / Right Bumper: Decrease / increase kI by 0.000001
+ *  - Left / Right Trigger: Decrease / increase kD by 0.000001
+ *  - Left / Right Stick Click: Decrease / increase kF by 0.000001
  *  - X: Record current (distance, measured RPM) entry into the table
  *  - Y: Print full sorted Distance -> RPM table to Logcat / Telemetry
  */
@@ -48,34 +53,41 @@ public class ShotRpmTableCalibrator extends LinearOpMode {
             new RpmPowerLookupTable.Entry(42.9,	0.05),
             new RpmPowerLookupTable.Entry(257.1,	0.1),
             new RpmPowerLookupTable.Entry(514.3,	0.15),
-            new RpmPowerLookupTable.Entry(771.4,	0.2),
-            new RpmPowerLookupTable.Entry(1071.4,	0.25),
-            new RpmPowerLookupTable.Entry(1328.6,	0.3),
-            new RpmPowerLookupTable.Entry(1585.7,	0.35),
-            new RpmPowerLookupTable.Entry(1885.7,	0.4),
-            new RpmPowerLookupTable.Entry(2142.9,	0.45),
-            new RpmPowerLookupTable.Entry(2442.9,	0.5),
-            new RpmPowerLookupTable.Entry(2742.9,	0.55),
-            new RpmPowerLookupTable.Entry(3042.9,	0.6),
-            new RpmPowerLookupTable.Entry(3257.1,	0.65),
-            new RpmPowerLookupTable.Entry(3557.1,	0.7),
-            new RpmPowerLookupTable.Entry(3814.3,	0.75),
-            new RpmPowerLookupTable.Entry(4114.3,	0.8),
-            new RpmPowerLookupTable.Entry(4371.4,	0.85),
-            new RpmPowerLookupTable.Entry(4628.6,	0.9),
-            new RpmPowerLookupTable.Entry(4885.7,	0.95),
-            new RpmPowerLookupTable.Entry(5228.6,	1)));
+            new RpmPowerLookupTable.Entry(728.6,	0.2),
+            new RpmPowerLookupTable.Entry(985.7,	0.25),
+            new RpmPowerLookupTable.Entry(1200,	0.3),
+            new RpmPowerLookupTable.Entry(1457.1,	0.35),
+            new RpmPowerLookupTable.Entry(1757.1,	0.4),
+            new RpmPowerLookupTable.Entry(2014.3,	0.45),
+            new RpmPowerLookupTable.Entry(2314.3,	0.5),
+            new RpmPowerLookupTable.Entry(2528.6,	0.55),
+            new RpmPowerLookupTable.Entry(2828.6,	0.6),
+            new RpmPowerLookupTable.Entry(3128.6,	0.65),
+            new RpmPowerLookupTable.Entry(3385.7,	0.7),
+            new RpmPowerLookupTable.Entry(3642.9,	0.75),
+            new RpmPowerLookupTable.Entry(3900,	0.8),
+            new RpmPowerLookupTable.Entry(4157.1,	0.85),
+            new RpmPowerLookupTable.Entry(4371.4,	0.9),
+            new RpmPowerLookupTable.Entry(4628.6,	0.95),
+            new RpmPowerLookupTable.Entry(4885.7,	1)));
+
+    private static final double DISTANCE = 45.0;
+    private static final double KP_STEP = 0.00001;
+    private static final double KI_STEP = 0.000001;
+    private static final double KD_STEP = 0.000001;
+    private static final double KF_STEP = 0.000001;
+    private static final double DEFAULT_KF = 0.00035;
+    private static final double TRIGGER_THRESHOLD = 0.5;
 
     // Live-tunable variables in FTC Dashboard
-    public static volatile double TARGET_RPM = 2000.0;
-    public static volatile double DISTANCE = 48.0;
+    public static volatile double TARGET_RPM = 0.0;
     public static volatile boolean USE_FF_TABLE = true;
     public static volatile boolean USE_PIDF = true;
 
     public static volatile double kP = 0.00025;
     public static volatile double kI = 0.0;
     public static volatile double kD = 0.00001;
-    public static volatile double kF = 0.00035; // Fallback slope when USE_FF_TABLE is false or empty
+    public static volatile double kF = DEFAULT_KF;
     public static volatile double MAX_I_ACCUM = 2000.0;
 
     private final List<ShotEntry> table = new ArrayList<>();
@@ -88,7 +100,11 @@ public class ShotRpmTableCalibrator extends LinearOpMode {
     private String lastRecordedText = "None yet (press X to record)";
 
     private boolean prevA = false, prevB = false, prevX = false, prevY = false;
-    private boolean prevUp = false, prevDown = false, prevLeft = false, prevRight = false;
+    private boolean prevUp = false, prevDown = false;
+    private boolean prevLeft = false, prevRight = false;
+    private boolean prevLeftBumper = false, prevRightBumper = false;
+    private boolean prevLeftTrigger = false, prevRightTrigger = false;
+    private boolean prevLeftStickButton = false, prevRightStickButton = false;
 
     @Override
     public void runOpMode() {
@@ -103,9 +119,11 @@ public class ShotRpmTableCalibrator extends LinearOpMode {
         }
 
         ElapsedTime loopTimer = new ElapsedTime();
+        Intake intake = new Intake();
 
         try {
             shooter.stop();
+            intake.init(hardwareMap);
             waitForStart();
             loopTimer.reset();
 
@@ -115,17 +133,27 @@ public class ShotRpmTableCalibrator extends LinearOpMode {
 
                 updateControls();
 
+                double requestedRpm = TARGET_RPM;
+                double targetRpm = Double.isFinite(requestedRpm) ? Math.max(0.0, requestedRpm) : 0.0;
                 double measuredRpm = shooter.getPrimaryRPM();
-                double fallbackFf = kF * TARGET_RPM;
-                double feedforwardPower = USE_FF_TABLE
-                        ? FF_TABLE.interpolatePower(TARGET_RPM, fallbackFf)
-                        : fallbackFf;
+                double feedforwardGain = kF;
+                double feedforwardPower = 0.0;
+                if (targetRpm > 0.0) {
+                    if (USE_FF_TABLE && !FF_TABLE.isEmpty()) {
+                        // Preserve the calibrated curve at the default gain and trim it with kF.
+                        feedforwardPower = FF_TABLE.interpolatePower(targetRpm, 0.0)
+                                + (feedforwardGain - DEFAULT_KF) * targetRpm;
+                    } else {
+                        feedforwardPower = feedforwardGain * targetRpm;
+                    }
+                }
                 lastFeedforwardPower = Range.clip(feedforwardPower, 0.0, 1.0);
 
                 double commandPower = 0.0;
-                if (enabled) {
+                boolean running = enabled && targetRpm > 0.0;
+                if (running) {
                     if (USE_PIDF && Double.isFinite(measuredRpm)) {
-                        double error = TARGET_RPM - measuredRpm;
+                        double error = targetRpm - measuredRpm;
                         integralSum = Range.clip(
                                 integralSum + error * dt,
                                 -MAX_I_ACCUM,
@@ -147,10 +175,16 @@ public class ShotRpmTableCalibrator extends LinearOpMode {
                 }
 
                 shooter.setOpenLoopPower(commandPower);
-                lastOutputPower = commandPower;
+                intake.setPower(running ? Intake.INTAKE_IN : Intake.INTAKE_STOP);
+                intake.setTransferRunning(running);
+                lastOutputPower = Math.abs(shooter.getMasterPower());
 
                 if (gamepad1.x && !prevX) {
-                    recordEntry(DISTANCE, measuredRpm);
+                    if (!Double.isFinite(measuredRpm)) {
+                        lastRecordedText = "Encoder RPM unavailable";
+                    } else {
+                        recordEntry(DISTANCE, measuredRpm);
+                    }
                 }
                 prevX = gamepad1.x;
 
@@ -159,10 +193,12 @@ public class ShotRpmTableCalibrator extends LinearOpMode {
                 }
                 prevY = gamepad1.y;
 
-                publishTelemetry(measuredRpm);
+                publishTelemetry(targetRpm, measuredRpm, running);
                 telemetry.update();
             }
         } finally {
+            intake.setTransferRunning(false);
+            intake.stopIntake();
             shooter.stop();
         }
     }
@@ -182,25 +218,48 @@ public class ShotRpmTableCalibrator extends LinearOpMode {
         }
         prevB = gamepad1.b;
 
-        if (gamepad1.dpad_up && !prevUp) {
-            TARGET_RPM = Math.max(0.0, TARGET_RPM + 50.0);
-        }
+        boolean up = gamepad1.dpad_up && !prevUp;
+        boolean down = gamepad1.dpad_down && !prevDown;
         prevUp = gamepad1.dpad_up;
-
-        if (gamepad1.dpad_down && !prevDown) {
-            TARGET_RPM = Math.max(0.0, TARGET_RPM - 50.0);
-        }
         prevDown = gamepad1.dpad_down;
 
-        if (gamepad1.dpad_right && !prevRight) {
-            DISTANCE = Math.max(0.0, DISTANCE + 6.0);
+        if (up != down) {
+            TARGET_RPM = Math.max(0.0, TARGET_RPM + (up ? 50.0 : -50.0));
         }
-        prevRight = gamepad1.dpad_right;
 
-        if (gamepad1.dpad_left && !prevLeft) {
-            DISTANCE = Math.max(0.0, DISTANCE - 6.0);
-        }
+        boolean decreaseP = gamepad1.dpad_left && !prevLeft;
+        boolean increaseP = gamepad1.dpad_right && !prevRight;
         prevLeft = gamepad1.dpad_left;
+        prevRight = gamepad1.dpad_right;
+        if (increaseP != decreaseP) {
+            kP = Math.max(0.0, kP + (increaseP ? KP_STEP : -KP_STEP));
+        }
+
+        boolean decreaseI = gamepad1.left_bumper && !prevLeftBumper;
+        boolean increaseI = gamepad1.right_bumper && !prevRightBumper;
+        prevLeftBumper = gamepad1.left_bumper;
+        prevRightBumper = gamepad1.right_bumper;
+        if (increaseI != decreaseI) {
+            kI = Math.max(0.0, kI + (increaseI ? KI_STEP : -KI_STEP));
+        }
+
+        boolean leftTrigger = gamepad1.left_trigger > TRIGGER_THRESHOLD;
+        boolean rightTrigger = gamepad1.right_trigger > TRIGGER_THRESHOLD;
+        boolean decreaseD = leftTrigger && !prevLeftTrigger;
+        boolean increaseD = rightTrigger && !prevRightTrigger;
+        prevLeftTrigger = leftTrigger;
+        prevRightTrigger = rightTrigger;
+        if (increaseD != decreaseD) {
+            kD = Math.max(0.0, kD + (increaseD ? KD_STEP : -KD_STEP));
+        }
+
+        boolean decreaseF = gamepad1.left_stick_button && !prevLeftStickButton;
+        boolean increaseF = gamepad1.right_stick_button && !prevRightStickButton;
+        prevLeftStickButton = gamepad1.left_stick_button;
+        prevRightStickButton = gamepad1.right_stick_button;
+        if (increaseF != decreaseF) {
+            kF = Math.max(0.0, kF + (increaseF ? KF_STEP : -KF_STEP));
+        }
     }
 
     private void resetPidfState() {
@@ -209,13 +268,12 @@ public class ShotRpmTableCalibrator extends LinearOpMode {
     }
 
     private void recordEntry(double distance, double measuredRpm) {
-        double rpmToStore = Double.isFinite(measuredRpm) ? measuredRpm : TARGET_RPM;
         table.removeIf(entry -> Math.abs(entry.distance - distance) < 0.01);
-        table.add(new ShotEntry(distance, rpmToStore));
+        table.add(new ShotEntry(distance, measuredRpm));
         table.sort(Comparator.comparingDouble(e -> e.distance));
 
         lastRecordedText = String.format(
-                Locale.US, "dist=%.1f -> %.1f RPM", distance, rpmToStore
+                Locale.US, "dist=%.1f -> %.1f RPM", distance, measuredRpm
         );
     }
 
@@ -231,17 +289,17 @@ public class ShotRpmTableCalibrator extends LinearOpMode {
         telemetry.addLine(sb.toString());
     }
 
-    private void publishTelemetry(double measuredRpm) {
-        telemetry.addData("Status", enabled ? "RUNNING" : "STOPPED (Press A)");
-        telemetry.addData("Feedforward", USE_FF_TABLE ? "Lookup Table" : "Linear kF");
-        telemetry.addData("PIDF", USE_PIDF ? "Enabled" : "Disabled");
+    private void publishTelemetry(double targetRpm, double measuredRpm, boolean running) {
+        telemetry.addData("Status", running ? "RUNNING" : "STOPPED");
+        telemetry.addData("Target RPM", "%.2f", targetRpm);
         telemetry.addData("Distance", "%.2f", DISTANCE);
-        telemetry.addData("Target RPM", "%.1f", TARGET_RPM);
         telemetry.addData("Measured RPM", Double.isFinite(measuredRpm)
                 ? String.format(Locale.US, "%.1f", measuredRpm) : "Unavailable");
+        telemetry.addData("Shooter Power", "%.3f", lastOutputPower);
+        telemetry.addData("Feedforward", USE_FF_TABLE ? "Lookup Table" : "Linear kF");
+        telemetry.addData("PIDF", USE_PIDF && Double.isFinite(measuredRpm) ? "Enabled" : "Disabled");
         telemetry.addData("FF Power", "%.3f", lastFeedforwardPower);
-        telemetry.addData("Output Power", "%.3f", lastOutputPower);
-        telemetry.addData("Gains", "P=%.5f I=%.5f D=%.5f kF=%.5f", kP, kI, kD, kF);
+        telemetry.addData("Gains", "P=%.5f I=%.6f D=%.6f kF=%.6f", kP, kI, kD, kF);
         telemetry.addData("Entries Recorded", table.size());
         telemetry.addData("Last Recorded", lastRecordedText);
 

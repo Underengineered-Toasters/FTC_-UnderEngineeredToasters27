@@ -2,7 +2,6 @@ package org.firstinspires.ftc.teamcode.robot.teleops;
 
 import com.acmerobotics.dashboard.config.Config;
 import com.qualcomm.robotcore.hardware.CRServo;
-import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 
@@ -57,12 +56,6 @@ public class RobotTeleOp extends LinearOpMode {
         telemetry.addLine("A Button      = Match Loader Servo DOWN 90°");
         telemetry.addLine("X Button      = Reverse Intake");
         telemetry.update();
-
-        DcMotor transfer = hardwareMap.tryGet(DcMotor.class, "transfer");
-        if (transfer != null) {
-            transfer.setPower(0.0);
-            transfer.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
-        }
 
         waitForStart();
 
@@ -183,9 +176,7 @@ public class RobotTeleOp extends LinearOpMode {
             robot.shooter1System.setReversePower(reversePower);
             robot.shooter2System.setReversePower(reversePower);
 
-            if (transfer != null) {
-                transfer.setPower(shootPressed ? 0.80 : 0.0);
-            }
+            robot.intakeSystem.setTransferRunning(shootPressed);
 
             // INTAKE CONTROL (Left Trigger / Button X)
             if (buttonX) {
@@ -254,9 +245,7 @@ public class RobotTeleOp extends LinearOpMode {
 
         robot.intakeSystem.stopIntake();
         stopShooter();
-        if (transfer != null) {
-            transfer.setPower(0.0);
-        }
+        robot.intakeSystem.setTransferRunning(false);
         robot.turretSystem.stopTurret();
         robot.close();
     }
