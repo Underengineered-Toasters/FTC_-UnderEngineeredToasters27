@@ -45,13 +45,26 @@ public class ShotRpmTableCalibrator extends LinearOpMode {
 
     // Replace these entries with your measured baseline (rpm, power) pairs
     private static final RpmPowerLookupTable FF_TABLE = new RpmPowerLookupTable(List.of(
-            new RpmPowerLookupTable.Entry(0.0, 0.00),
-            new RpmPowerLookupTable.Entry(1000.0, 0.22),
-            new RpmPowerLookupTable.Entry(1500.0, 0.34),
-            new RpmPowerLookupTable.Entry(2000.0, 0.47),
-            new RpmPowerLookupTable.Entry(2500.0, 0.61),
-            new RpmPowerLookupTable.Entry(3000.0, 0.76)
-    ));
+            new RpmPowerLookupTable.Entry(42.9,	0.05),
+            new RpmPowerLookupTable.Entry(257.1,	0.1),
+            new RpmPowerLookupTable.Entry(514.3,	0.15),
+            new RpmPowerLookupTable.Entry(771.4,	0.2),
+            new RpmPowerLookupTable.Entry(1071.4,	0.25),
+            new RpmPowerLookupTable.Entry(1328.6,	0.3),
+            new RpmPowerLookupTable.Entry(1585.7,	0.35),
+            new RpmPowerLookupTable.Entry(1885.7,	0.4),
+            new RpmPowerLookupTable.Entry(2142.9,	0.45),
+            new RpmPowerLookupTable.Entry(2442.9,	0.5),
+            new RpmPowerLookupTable.Entry(2742.9,	0.55),
+            new RpmPowerLookupTable.Entry(3042.9,	0.6),
+            new RpmPowerLookupTable.Entry(3257.1,	0.65),
+            new RpmPowerLookupTable.Entry(3557.1,	0.7),
+            new RpmPowerLookupTable.Entry(3814.3,	0.75),
+            new RpmPowerLookupTable.Entry(4114.3,	0.8),
+            new RpmPowerLookupTable.Entry(4371.4,	0.85),
+            new RpmPowerLookupTable.Entry(4628.6,	0.9),
+            new RpmPowerLookupTable.Entry(4885.7,	0.95),
+            new RpmPowerLookupTable.Entry(5228.6,	1)));
 
     // Live-tunable variables in FTC Dashboard
     public static volatile double TARGET_RPM = 2000.0;
