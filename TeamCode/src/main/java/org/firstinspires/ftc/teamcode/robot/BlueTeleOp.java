@@ -7,11 +7,11 @@ import org.firstinspires.ftc.vision.apriltag.AprilTagDetection;
 import java.util.List;
 
 /**
- * BLUE ALLIANCE TELEOP OPMODE (Static Turret Hold)
+ * BLUE ALLIANCE TELEOP OPMODE (Mecanum Drive + Static Turret Hold)
  *
- * Camera alignment commented out. Turret holds static initial position:
- * - Automatically returns to initial position if drifted > 5° to 30° equivalent ticks.
- * - Manual override via D-Pad Left / Right.
+ * - Left Stick Y/X: Mecanum Drive & Strafe
+ * - Right Stick X: Turn
+ * - Turret holds static initial position with auto-return drift correction.
  */
 @TeleOp(name = "Blue Alliance TeleOp", group = "Blue")
 public class BlueTeleOp extends LinearOpMode {
@@ -36,8 +36,8 @@ public class BlueTeleOp extends LinearOpMode {
 
         telemetry.addLine("=================================");
         telemetry.addLine("  BLUE ALLIANCE TELEOP READY     ");
+        telemetry.addLine("  Mecanum Drive Enabled          ");
         telemetry.addLine("  Turret Mode: Static Position ");
-        telemetry.addLine("  Right Trigger = Shooter 1 & 2  ");
         telemetry.addLine("=================================");
         telemetry.update();
 
@@ -52,11 +52,12 @@ public class BlueTeleOp extends LinearOpMode {
 
             List<AprilTagDetection> detections = robot.getAprilTagDetections();
 
-            double drive = -gamepad1.left_stick_y;
-            double turn  = -gamepad1.right_stick_x;
+            double drive  = -gamepad1.left_stick_y;
+            double strafe = gamepad1.left_stick_x;
+            double turn   = -gamepad1.right_stick_x;
 
-            // Apply chassis drive
-            robot.drive(drive, turn);
+            // Apply Mecanum chassis drive
+            robot.drive(drive, strafe, turn);
 
             // =========================================================================
             // STATIC TURRET POSITION HOLD & MANUAL D-PAD OVERRIDE
@@ -70,21 +71,17 @@ public class BlueTeleOp extends LinearOpMode {
             } else if (dpadRight) {
                 robot.turretSystem.rotateRight();
             } else {
-                // Turret is static - check drift from initial position
                 int currentTurretPos = robot.turretSystem.getCurrentPosition();
                 int errorTicks = currentTurretPos - initialTurretPos;
-
-                // Threshold: ~5 degrees (~150 ticks) to 30 degrees (~900 ticks) drift correction
                 int driftThresholdTicks = 150;
 
                 if (Math.abs(errorTicks) > driftThresholdTicks) {
-                    // Automatically return to initial static position
                     double returnPower = -Math.signum(errorTicks) * 0.30;
                     robot.turretSystem.setPower(returnPower);
-                    telemetry.addData("Turret Hold", "Drift detected (error: %d ticks). Returning to initial pos...", errorTicks);
+                    telemetry.addData("Turret Hold", "Drift detected (error: %d ticks). Returning...", errorTicks);
                 } else {
                     robot.turretSystem.stopTurret();
-                    telemetry.addData("Turret Hold", "Static (Locked at initial position)");
+                    telemetry.addData("Turret Hold", "Static (Locked)");
                 }
             }
 
@@ -114,6 +111,7 @@ public class BlueTeleOp extends LinearOpMode {
             previousA = currentA;
 
             robot.update();
+            robot.updateOdometry();
             if (robot.isMatchLoaderTouchPressed()) {
                 matchLoaderDown = false;
             }

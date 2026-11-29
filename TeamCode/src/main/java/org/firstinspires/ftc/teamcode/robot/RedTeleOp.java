@@ -7,11 +7,13 @@ import org.firstinspires.ftc.vision.apriltag.AprilTagDetection;
 import java.util.List;
 
 /**
- * RED ALLIANCE TELEOP OPMODE (Static Turret Hold)
+ * RED ALLIANCE TELEOP OPMODE (Mecanum Drive + Static Turret Hold + Right Trigger Intake/Shooter)
  *
- * Camera alignment commented out. Turret holds static initial position:
- * - Automatically returns to initial position if drifted > 5° to 30° equivalent ticks.
- * - Manual override via D-Pad Left / Right.
+ * - Left Stick Y: Forward/Backward
+ * - Left Stick X: Strafe Left/Right
+ * - Right Stick X: Turn Left/Right
+ * - Right Trigger: Activates both Shooters (at 50% half speed) AND Intake simultaneously.
+ * - Turret holds static initial position with auto-return drift correction.
  */
 @TeleOp(name = "Red Alliance TeleOp", group = "Red")
 public class RedTeleOp extends LinearOpMode {
@@ -36,8 +38,8 @@ public class RedTeleOp extends LinearOpMode {
 
         telemetry.addLine("=================================");
         telemetry.addLine("   RED ALLIANCE TELEOP READY     ");
-        telemetry.addLine("  Turret Mode: Static Position ");
-        telemetry.addLine("  Right Trigger = Shooter 1 & 2  ");
+        telemetry.addLine("  Mecanum Drive Active           ");
+        telemetry.addLine("  Right Trigger = Shooter + Intake ");
         telemetry.addLine("=================================");
         telemetry.update();
 
@@ -52,11 +54,12 @@ public class RedTeleOp extends LinearOpMode {
 
             List<AprilTagDetection> detections = robot.getAprilTagDetections();
 
-            double drive = -gamepad1.left_stick_y;
-            double turn  = -gamepad1.right_stick_x;
+            double drive  = -gamepad1.left_stick_y;
+            double strafe = gamepad1.left_stick_x;
+            double turn   = -gamepad1.right_stick_x;
 
-            // Apply chassis drive
-            robot.drive(drive, turn);
+            // Apply 4-wheel Mecanum chassis drive
+            robot.drive(drive, strafe, turn);
 
             // =========================================================================
             // STATIC TURRET POSITION HOLD & MANUAL D-PAD OVERRIDE
@@ -70,21 +73,15 @@ public class RedTeleOp extends LinearOpMode {
             } else if (dpadRight) {
                 robot.turretSystem.rotateRight();
             } else {
-                // Turret is static - check drift from initial position
                 int currentTurretPos = robot.turretSystem.getCurrentPosition();
                 int errorTicks = currentTurretPos - initialTurretPos;
-
-                // Threshold: ~5 degrees (~150 ticks) to 30 degrees (~900 ticks) drift correction
                 int driftThresholdTicks = 150;
 
                 if (Math.abs(errorTicks) > driftThresholdTicks) {
-                    // Automatically return to initial static position
                     double returnPower = -Math.signum(errorTicks) * 0.30;
                     robot.turretSystem.setPower(returnPower);
-                    telemetry.addData("Turret Hold", "Drift detected (error: %d ticks). Returning to initial pos...", errorTicks);
                 } else {
                     robot.turretSystem.stopTurret();
-                    telemetry.addData("Turret Hold", "Static (Locked at initial position)");
                 }
             }
 
@@ -126,26 +123,27 @@ public class RedTeleOp extends LinearOpMode {
             double shooterTrigger = gamepad1.right_trigger;
             boolean buttonX       = gamepad1.x;
 
-            // SHOOTER CONTROL (Right Trigger)
+            // RIGHT TRIGGER: Binds both Shooter (at 50% half speed) AND Intake together!
             if (shooterTrigger > 0.05) {
-                robot.shooter1System.spinForwardMaxSpeed();
-                robot.shooter2System.spinForwardMaxSpeed();
+                robot.shooter1System.spinForwardMaxSpeed(); // 50% power
+                robot.shooter2System.spinForwardMaxSpeed(); // 50% power
+                robot.intakeSystem.intakeIn();              // Intake active
             } else {
                 robot.shooter1System.spinDown();
                 robot.shooter2System.spinDown();
-            }
 
-            // INTAKE CONTROL (Left Trigger / Button X)
-            if (buttonX) {
-                robot.intakeSystem.intakeOut();
-            } else if (intakeTrigger > 0.05) {
-                if (intakeInDirection) {
-                    robot.intakeSystem.intakeIn();
-                } else {
+                // INTAKE CONTROL (Left Trigger / Button X / or separate manual)
+                if (buttonX) {
                     robot.intakeSystem.intakeOut();
+                } else if (intakeTrigger > 0.05) {
+                    if (intakeInDirection) {
+                        robot.intakeSystem.intakeIn();
+                    } else {
+                        robot.intakeSystem.intakeOut();
+                    }
+                } else {
+                    robot.intakeSystem.stopIntake();
                 }
-            } else {
-                robot.intakeSystem.stopIntake();
             }
 
             // =========================================================================
@@ -161,8 +159,8 @@ public class RedTeleOp extends LinearOpMode {
             telemetry.addData("Turret Limit Switch", robot.turretSystem.isLimitReached() ? "ACTIVATED (mag)" : "OPEN");
 
             telemetry.addLine("------------------------------");
-            telemetry.addData("Intake Direction (Y)", intakeInDirection ? "IN" : "OUT");
-            telemetry.addData("Shooter Power", "S1: %.2f | S2: %.2f", robot.shooter1System.getCurrentPower(), robot.shooter2System.getCurrentPower());
+            telemetry.addData("Intake Power", "%.2f", robot.intakeSystem.getPower());
+            telemetry.addData("Shooter Power (50%)", "S1: %.2f | S2: %.2f", robot.shooter1System.getCurrentPower(), robot.shooter2System.getCurrentPower());
 
             telemetry.addLine("------------------------------");
             telemetry.addData("Match Loader Servo (A)", matchLoaderDown ? "DOWN (110°)" : "UP (Rest)");
