@@ -5,102 +5,227 @@ import com.acmerobotics.dashboard.config.Config;
 import com.acmerobotics.dashboard.telemetry.MultipleTelemetry;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
+import com.qualcomm.robotcore.util.ElapsedTime;
+import com.qualcomm.robotcore.util.Range;
 
-import org.firstinspires.ftc.teamcode.robot.subsystems.EncoderDualShooterSubsystem;
+import org.firstinspires.ftc.teamcode.robot.subsystems.DualShooterSubsystem;
 
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * Calibration OpMode to build a Distance -> RPM lookup table and tune PIDF gains live.
+ *
+ * Controls (Gamepad 1):
+ *  - A: Toggle shooter ON / OFF
+ *  - B: Stop shooter & reset PIDF integrator
+ *  - D-Pad Up / Down: Adjust TARGET_RPM by +/- 50 RPM
+ *  - D-Pad Right / Left: Adjust distance_inches by +/- 6 in (0.5 ft)
+ *  - X: Record current (distance, measured RPM) entry into the table
+ *  - Y: Print full sorted Distance -> RPM table to Logcat / Telemetry
+ */
 @Config
 @TeleOp(name = "Shot RPM Table Calibrator", group = "Calibration")
 public class ShotRpmTableCalibrator extends LinearOpMode {
 
-    public static double TARGET_RPM = 2800.0;
-    public static double SHOT_DISTANCE_INCHES = 48.0;
-    public static String LOCATION_LABEL = "Spot_1";
+    public static final class ShotEntry {
+        public final double distance;
+        public final double rpm;
 
-    // Tunable PIDF gains (adjust live in FTC Dashboard)
-    public static double KP = 0.0;
-    public static double KI = 0.0;
-    public static double KD = 0.0;
-    public static double KF_SCALE = 1.0;
+        public ShotEntry(double distance, double rpm) {
+            this.distance = distance;
+            this.rpm = rpm;
+        }
+    }
 
-    private EncoderDualShooterSubsystem shooter;
+    // Live-tunable variables in FTC Dashboard
+    public static volatile double TARGET_RPM = 2000.0;
+    public static volatile double DISTANCE = 48.0; // e.g., inches or feet—keep units consistent
+    public static volatile boolean USE_PIDF = true;
+
+    public static volatile double kP = 0.00025;
+    public static volatile double kI = 0.0;
+    public static volatile double kD = 0.00001;
+    public static volatile double kF = 0.00035;
+    public static volatile double MAX_I_ACCUM = 2000.0;
+
+    private final List<ShotEntry> table = new ArrayList<>();
+
     private boolean enabled = false;
-    private String lastSample = "None (press X to record distance/spot -> target RPM)";
+    private double integralSum = 0.0;
+    private double lastError = 0.0;
+    private double lastOutputPower = 0.0;
+    private String lastRecordedText = "None yet (press X to record)";
 
-    private boolean prevA = false, prevB = false, prevX = false;
+    private boolean prevA = false, prevB = false, prevX = false, prevY = false;
     private boolean prevUp = false, prevDown = false, prevLeft = false, prevRight = false;
 
     @Override
     public void runOpMode() {
         telemetry = new MultipleTelemetry(telemetry, FtcDashboard.getInstance().getTelemetry());
 
-        shooter = EncoderDualShooterSubsystem.tryCreate(hardwareMap, false);
+        DualShooterSubsystem shooter = DualShooterSubsystem.tryCreateServoShooter(hardwareMap);
         if (shooter == null) {
-            telemetry.addLine("ERROR: dual shooter motors not found.");
-            telemetry.addLine("Expected DcMotors 'shooter1' (or 'shooter') and 'shooter2'.");
+            telemetry.addLine("No shooter found. Check hardwareMap for CRServo 'shooter'.");
             telemetry.update();
             waitForStart();
             return;
         }
 
-        waitForStart();
+        ElapsedTime loopTimer = new ElapsedTime();
 
-        while (opModeIsActive()) {
-            updateControls();
-            TARGET_RPM = Math.max(0.0, TARGET_RPM);
+        try {
+            shooter.stop();
+            waitForStart();
+            loopTimer.reset();
 
-            double commandedRpm = enabled ? TARGET_RPM : 0.0;
-            shooter.setTuningGains(KP, KI, KD, KF_SCALE);
-            shooter.setTargetRPM(commandedRpm);
-            shooter.update();
+            while (opModeIsActive()) {
+                double dt = Math.max(loopTimer.seconds(), 1e-4);
+                loopTimer.reset();
 
-            double avgRpm = shooter.getCurrentWheelRPM();
-            double masterRpm = shooter.getMasterWheelRPM();
-            double followerRpm = shooter.getFollowerWheelRPM();
+                updateControls();
 
-            if (gamepad1.x && !prevX) {
-                lastSample = String.format(
-                        "{ %.1f, %.1f }, // %s: actualAvg=%.1f RPM (M %.1f / F %.1f) [KP=%.6f KI=%.6f KD=%.6f KF_SCALE=%.2f]",
-                        SHOT_DISTANCE_INCHES, TARGET_RPM, LOCATION_LABEL,
-                        avgRpm, masterRpm, followerRpm, KP, KI, KD, KF_SCALE
-                );
+                double measuredRpm = shooter.getPrimaryRPM();
+                double commandPower = 0.0;
+
+                if (enabled) {
+                    if (USE_PIDF && Double.isFinite(measuredRpm)) {
+                        double error = TARGET_RPM - measuredRpm;
+                        integralSum = Range.clip(
+                                integralSum + error * dt,
+                                -MAX_I_ACCUM,
+                                MAX_I_ACCUM
+                        );
+                        double derivative = (error - lastError) / dt;
+                        lastError = error;
+
+                        double rawPower = (kF * TARGET_RPM)
+                                + (kP * error)
+                                + (kI * integralSum)
+                                + (kD * derivative);
+                        commandPower = Range.clip(rawPower, 0.0, 1.0);
+                    } else {
+                        // Fallback if USE_PIDF is false or encoder velocity is unavailable
+                        commandPower = Range.clip(kF * TARGET_RPM, 0.0, 1.0);
+                    }
+                } else {
+                    resetPidfState();
+                }
+
+                shooter.setOpenLoopPower(commandPower);
+                lastOutputPower = commandPower;
+
+                if (gamepad1.x && !prevX) {
+                    recordEntry(DISTANCE, measuredRpm);
+                }
+                prevX = gamepad1.x;
+
+                if (gamepad1.y && !prevY) {
+                    logAndShowTable();
+                }
+                prevY = gamepad1.y;
+
+                publishTelemetry(measuredRpm, commandPower);
+                telemetry.update();
             }
-            prevX = gamepad1.x;
-
-            telemetry.addData("Status", enabled ? "RUNNING (Closed-Loop)" : "STOPPED (Press A)");
-            telemetry.addData("Location Label", LOCATION_LABEL);
-            telemetry.addData("Shot Distance (in)", "%.1f", SHOT_DISTANCE_INCHES);
-            telemetry.addData("Target RPM", "%.1f", shooter.getTargetWheelRPM());
-            telemetry.addData("Actual Wheel RPM (avg)", "%.1f", avgRpm);
-            telemetry.addData("Master / Follower RPM", "%.1f / %.1f", masterRpm, followerRpm);
-            telemetry.addData("Gains", "KP=%.6f KI=%.6f KD=%.6f KF_SCALE=%.2f",
-                    KP, KI, KD, KF_SCALE);
-            telemetry.addData("Last Recorded Table Row", lastSample);
-            telemetry.update();
+        } finally {
+            shooter.stop();
         }
-
-        shooter.stop();
     }
 
     private void updateControls() {
-        if (gamepad1.a && !prevA) enabled = !enabled;
+        if (gamepad1.a && !prevA) {
+            enabled = !enabled;
+            if (!enabled) {
+                resetPidfState();
+            }
+        }
         prevA = gamepad1.a;
 
         if (gamepad1.b && !prevB) {
             enabled = false;
-            TARGET_RPM = 0.0;
+            resetPidfState();
         }
         prevB = gamepad1.b;
 
-        if (gamepad1.dpad_up && !prevUp) TARGET_RPM += 50.0;
+        if (gamepad1.dpad_up && !prevUp) {
+            TARGET_RPM = Math.max(0.0, TARGET_RPM + 50.0);
+        }
         prevUp = gamepad1.dpad_up;
 
-        if (gamepad1.dpad_down && !prevDown) TARGET_RPM -= 50.0;
+        if (gamepad1.dpad_down && !prevDown) {
+            TARGET_RPM = Math.max(0.0, TARGET_RPM - 50.0);
+        }
         prevDown = gamepad1.dpad_down;
 
-        if (gamepad1.dpad_right && !prevRight) TARGET_RPM += 25.0;
+        if (gamepad1.dpad_right && !prevRight) {
+            DISTANCE = Math.max(0.0, DISTANCE + 6.0);
+        }
         prevRight = gamepad1.dpad_right;
 
-        if (gamepad1.dpad_left && !prevLeft) TARGET_RPM -= 25.0;
+        if (gamepad1.dpad_left && !prevLeft) {
+            DISTANCE = Math.max(0.0, DISTANCE - 6.0);
+        }
         prevLeft = gamepad1.dpad_left;
+    }
+
+    private void resetPidfState() {
+        integralSum = 0.0;
+        lastError = 0.0;
+    }
+
+    private void recordEntry(double distance, double measuredRpm) {
+        double rpmToStore = Double.isFinite(measuredRpm) ? measuredRpm : TARGET_RPM;
+        // Replace existing entry at the same distance if within 0.01 units
+        table.removeIf(entry -> Math.abs(entry.distance - distance) < 0.01);
+        table.add(new ShotEntry(distance, rpmToStore));
+        table.sort(Comparator.comparingDouble(e -> e.distance));
+
+        lastRecordedText = String.format(
+                Locale.US, "dist=%.1f -> %.1f RPM", distance, rpmToStore
+        );
+    }
+
+    private void logAndShowTable() {
+        table.sort(Comparator.comparingDouble(e -> e.distance));
+        StringBuilder sb = new StringBuilder("\nDistance -> RPM Table:\n");
+        for (ShotEntry entry : table) {
+            sb.append(String.format(
+                    Locale.US, "  { %.2f, %.1f },\n", entry.distance, entry.rpm
+            ));
+        }
+        robotToDriverStation();
+        telemetry.addLine(sb.toString());
+    }
+
+    private void robotToDriverStation() {
+        for (ShotEntry entry : table) {
+            com.qualcomm.robotcore.util.RobotLog.i(
+                    "ShotRpmTable: dist=%.2f, rpm=%.1f", entry.distance, entry.rpm
+            );
+        }
+    }
+
+    private void publishTelemetry(double measuredRpm, double commandPower) {
+        telemetry.addData("Status", enabled ? "RUNNING" : "STOPPED (Press A)");
+        telemetry.addData("Mode", USE_PIDF ? "PIDF Closed-Loop" : "Feedforward Only");
+        telemetry.addData("Distance", "%.2f", DISTANCE);
+        telemetry.addData("Target RPM", "%.1f", TARGET_RPM);
+        telemetry.addData("Measured RPM", Double.isFinite(measuredRpm)
+                ? String.format(Locale.US, "%.1f", measuredRpm) : "Unavailable");
+        telemetry.addData("Output Power", "%.3f", lastOutputPower);
+        telemetry.addData("PIDF", "P=%.5f I=%.5f D=%.5f F=%.5f", kP, kI, kD, kF);
+        telemetry.addData("Entries Recorded", table.size());
+        telemetry.addData("Last Recorded", lastRecordedText);
+
+        for (int i = 0; i < table.size(); i++) {
+            ShotEntry e = table.get(i);
+            telemetry.addData(
+                    String.format(Locale.US, "Table [%d]", i),
+                    String.format(Locale.US, "dist=%.2f | rpm=%.1f", e.distance, e.rpm)
+            );
+        }
     }
 }
