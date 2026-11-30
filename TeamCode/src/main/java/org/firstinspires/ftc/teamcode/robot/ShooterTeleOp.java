@@ -10,8 +10,10 @@ import org.firstinspires.ftc.teamcode.robot.subsystems.shooter2;
 @TeleOp(name = "Drive + Shooter", group = "TeleOp")
 public class ShooterTeleOp extends LinearOpMode {
 
-    private DcMotor left;
-    private DcMotor right;
+    private DcMotor frontLeft;
+    private DcMotor frontRight;
+    private DcMotor backLeft;
+    private DcMotor backRight;
 
     // Two separate flywheel shooter instances
     private final shooter1 shooter1System = new shooter1(); // Motor Port 2 ("shooter1")
@@ -20,21 +22,26 @@ public class ShooterTeleOp extends LinearOpMode {
     @Override
     public void runOpMode() {
 
-        left = hardwareMap.get(DcMotor.class, "left");
-        right = hardwareMap.get(DcMotor.class, "right");
+        frontLeft = hardwareMap.get(DcMotor.class, "frontleft");
+        frontRight = hardwareMap.get(DcMotor.class, "frontright");
+        backLeft = hardwareMap.get(DcMotor.class, "backleft");
+        backRight = hardwareMap.get(DcMotor.class, "backright");
 
-        left.setDirection(DcMotor.Direction.REVERSE);
-        right.setDirection(DcMotor.Direction.FORWARD);
+        frontLeft.setDirection(DcMotor.Direction.REVERSE);
+        frontRight.setDirection(DcMotor.Direction.FORWARD);
+        backLeft.setDirection(DcMotor.Direction.FORWARD);
+        backRight.setDirection(DcMotor.Direction.REVERSE);
 
-        left.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
-        right.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+        for (DcMotor motor : new DcMotor[]{frontLeft, frontRight, backLeft, backRight}) {
+            motor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+        }
 
         // Initialize both shooter subsystems
         shooter1System.init(hardwareMap);
         shooter2System.init(hardwareMap);
 
         telemetry.addLine("Ready.");
-        telemetry.addLine("Left Stick Y = Drive");
+        telemetry.addLine("Left Stick = Drive / Strafe");
         telemetry.addLine("Right Stick X = Turn");
         telemetry.addLine("Right Trigger = Run Shooter 1 & 2 FORWARD (100% Speed)");
         telemetry.addLine("Left Trigger  = Run Shooter 1 & 2 REVERSE (100% Speed)");
@@ -45,13 +52,21 @@ public class ShooterTeleOp extends LinearOpMode {
         while (opModeIsActive()) {
 
             double drive = -gamepad1.left_stick_y;
+            double strafe = gamepad1.left_stick_x;
             double turn = gamepad1.right_stick_x;
 
-            double leftPower = Math.max(-1.0, Math.min(1.0, drive + turn));
-            double rightPower = Math.max(-1.0, Math.min(1.0, drive - turn));
+            double frontLeftPower = drive + strafe + turn;
+            double frontRightPower = drive - strafe - turn;
+            double backLeftPower = drive - strafe + turn;
+            double backRightPower = drive + strafe - turn;
+            double denominator = Math.max(1.0, Math.max(
+                    Math.max(Math.abs(frontLeftPower), Math.abs(frontRightPower)),
+                    Math.max(Math.abs(backLeftPower), Math.abs(backRightPower))));
 
-            left.setPower(leftPower);
-            right.setPower(rightPower);
+            frontLeft.setPower(frontLeftPower / denominator);
+            frontRight.setPower(frontRightPower / denominator);
+            backLeft.setPower(backLeftPower / denominator);
+            backRight.setPower(backRightPower / denominator);
 
             // Dual-Trigger Shooter Controls
             double rightTrigger = gamepad1.right_trigger;
@@ -77,8 +92,8 @@ public class ShooterTeleOp extends LinearOpMode {
             telemetry.addData("Shooter 2 Power", "%.2f", shooter2System.getCurrentPower());
             telemetry.addData("Shooter 1 RPM", "%.0f RPM", shooter1System.getCurrentVelocityRPM());
             telemetry.addData("Shooter 2 RPM", "%.0f RPM", shooter2System.getCurrentVelocityRPM());
-            telemetry.addData("Drive Left", "%.2f", leftPower);
-            telemetry.addData("Drive Right", "%.2f", rightPower);
+            telemetry.addData("Front motors", "L %.2f  R %.2f", frontLeftPower / denominator, frontRightPower / denominator);
+            telemetry.addData("Back motors", "L %.2f  R %.2f", backLeftPower / denominator, backRightPower / denominator);
 
             telemetry.update();
         }

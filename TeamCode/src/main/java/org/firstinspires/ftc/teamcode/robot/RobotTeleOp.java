@@ -32,7 +32,7 @@ public class RobotTeleOp extends LinearOpMode {
         telemetry.addLine("==============================");
         telemetry.addLine("       ROBOT INITIALIZED");
         telemetry.addLine("==============================");
-        telemetry.addLine("Left Stick Y  = Manual Drive");
+        telemetry.addLine("Left Stick    = Drive / Strafe");
         telemetry.addLine("Right Stick X = Manual Turn");
         telemetry.addLine("LB / RB       = Camera AprilTag Auto-Align");
         telemetry.addLine("D-Pad Left/Right = Rotate Turret 360°");
@@ -186,8 +186,8 @@ public class RobotTeleOp extends LinearOpMode {
             // ==================================
 
             telemetry.addLine("------------------------------");
-            telemetry.addData("Drive Left Power", "%.2f", robot.getLeftPower());
-            telemetry.addData("Drive Right Power", "%.2f", robot.getRightPower());
+            telemetry.addData("Front motors", "L %.2f  R %.2f", robot.getFrontLeftPower(), robot.getFrontRightPower());
+            telemetry.addData("Back motors", "L %.2f  R %.2f", robot.getBackLeftPower(), robot.getBackRightPower());
 
             telemetry.addLine("------------------------------");
             telemetry.addData("Turret Power", "%.2f", robot.turretSystem.getPower());
