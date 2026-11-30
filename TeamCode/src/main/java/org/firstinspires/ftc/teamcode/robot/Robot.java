@@ -57,12 +57,11 @@ public class Robot {
     private double backRightPower = 0.0;
 
     // ------------------------------------------------------------------
-    // Odometry -> field position tracking
+    // Pinpoint + AprilTag -> field position tracking
     // ------------------------------------------------------------------
-    // Pedro Pathing uses a right-hand field frame whose origin (0,0) is the BOTTOM-LEFT corner of
-    // the 144" x 144" field. +x points to the robot's right, +y points up the field, and heading is
-    // counterclockwise with 0 rad = facing +x. We integrate the odometry pods in that same frame so
-    // this code reports X/Y position and distance traveled in the coordinates Pedro's paths use.
+    // The FTC AprilTag library reports positions in the official field frame: field center is
+    // (0, 0). Pinpoint supplies fast relative movement; a visible AprilTag establishes/corrects
+    // the transform from Pinpoint's local frame into that official field frame.
     // Heading IMU is the one built into the REV Control Hub. It shows up in the Driver Hub robot
     // configuration as an "IMU" device (default name "imu"); the code just looks it up by that name.
     // A few common spellings are tried so this works even if the config used a slightly different
@@ -71,10 +70,28 @@ public class Robot {
     private static final String[] IMU_NAMES = {"imu", "IMU", "imu1"};
     private String imuName = null;
 
-    private double fieldX = 0.0;                // inches, Pedro frame (0 = left edge of the field)
-    private double fieldY = 0.0;                // inches, Pedro frame (0 = bottom edge of the field)
-    private double headingOffsetRadians = 0.0;  // aligns raw IMU yaw with a chosen field heading
+    /** Pinpoint pod offsets. Copy the tuned values here after using the Pinpoint tuner. */
+    public static double PINPOINT_PARALLEL_Y_OFFSET_INCHES = 0.0;
+    public static double PINPOINT_PERPENDICULAR_X_OFFSET_INCHES = 0.0;
+
+    /**
+     * Portion of each later AprilTag correction to apply (0 = ignore tags, 1 = snap to tag).
+     * 0.20 keeps the coordinate display stable while steadily removing odometry drift.
+     */
+    public static double APRILTAG_CORRECTION_GAIN = 0.20;
+
+    private double fieldX = 0.0;                // inches, official FTC frame (0 = field center)
+    private double fieldY = 0.0;                // inches, official FTC frame (0 = field center)
+    private double headingOffsetRadians = 0.0;  // field heading = raw Pinpoint heading + this value
     private double distanceTraveled = 0.0;      // total odometry path length, inches
+    private double pinpointToFieldX = 0.0;
+    private double pinpointToFieldY = 0.0;
+    private boolean hasAprilTagFieldFix = false;
+    private double lastTagFieldX = Double.NaN;
+    private double lastTagFieldY = Double.NaN;
+    private double lastTagHeadingRadians = Double.NaN;
+    private int lastTagId = -1;
+    private String lastTagName = "none";
 
     public void init(HardwareMap hardwareMap) {
         initDriveAndOdometry(hardwareMap);
@@ -160,7 +177,8 @@ public class Robot {
         try {
             pinpoint = hardwareMap.get(GoBildaPinpointDriver.class, "pinpoint");
             pinpoint.setEncoderResolution(GoBildaPinpointDriver.GoBildaOdometryPods.goBILDA_4_BAR_POD);
-            pinpoint.setOffsets(0.0, 0.0, DistanceUnit.INCH);
+            pinpoint.setOffsets(PINPOINT_PARALLEL_Y_OFFSET_INCHES,
+                    PINPOINT_PERPENDICULAR_X_OFFSET_INCHES, DistanceUnit.INCH);
             pinpoint.setEncoderDirections(GoBildaPinpointDriver.EncoderDirection.FORWARD,
                     GoBildaPinpointDriver.EncoderDirection.FORWARD);
             pinpoint.resetPosAndIMU();
@@ -228,10 +246,10 @@ public class Robot {
         return imuName;
     }
 
-    /** Current heading in radians, Pedro convention (0 = facing +x, counterclockwise positive). */
+    /** Current fused field heading in radians. */
     public double getHeadingRadians() {
         if (pinpoint != null) {
-            return pinpoint.getPosition().getHeading(AngleUnit.RADIANS);
+            return normalizeRadians(headingOffsetRadians);
         }
         if (imu == null) {
             return normalizeRadians(headingOffsetRadians);
@@ -240,12 +258,12 @@ public class Robot {
         return normalizeRadians(yaw + headingOffsetRadians);
     }
 
-    /** Current field X position in inches (Pedro frame: 0 at the left edge of the field). */
+    /** Current field X position in inches (official FTC field frame: 0 at field center). */
     public double getFieldX() {
         return fieldX;
     }
 
-    /** Current field Y position in inches (Pedro frame: 0 at the bottom edge of the field). */
+    /** Current field Y position in inches (official FTC field frame: 0 at field center). */
     public double getFieldY() {
         return fieldY;
     }
@@ -255,7 +273,7 @@ public class Robot {
         return distanceTraveled;
     }
 
-    /** Straight-line distance in inches from the robot to a field point (Pedro frame). */
+    /** Straight-line distance in inches from the robot to an official-field point. */
     public double getDistanceTo(double x, double y) {
         return Math.hypot(x - fieldX, y - fieldY);
     }
@@ -263,42 +281,86 @@ public class Robot {
     /**
      * Places the robot at a known field pose and re-zeroes the odometry deltas.
      *
-     * Call this at the start of autonomous with the robot's real starting coordinates so the
-     * tracked position lines up with Pedro's corner-origin frame (and, if desired, matches the
-     * pose you pass to follower.setPose(...)). Coordinates are inches; heading is radians.
+     * Coordinates are in the official field-centered frame; heading is radians.
      */
     public void setPose(double x, double y, double headingRadians) {
+        double rawX = 0.0;
+        double rawY = 0.0;
+        double rawHeading = 0.0;
         if (pinpoint != null) {
-            pinpoint.setPosition(new Pose2D(DistanceUnit.INCH, x, y, AngleUnit.RADIANS, headingRadians));
+            pinpoint.setPosition(new Pose2D(DistanceUnit.INCH, 0, 0, AngleUnit.RADIANS, 0));
         }
         fieldX = x;
         fieldY = y;
         distanceTraveled = 0.0;
 
-        if (imu != null) {
-            double yaw = imu.getRobotYawPitchRollAngles().getYaw(AngleUnit.RADIANS);
-            headingOffsetRadians = normalizeRadians(headingRadians - yaw);
-        } else {
-            headingOffsetRadians = normalizeRadians(headingRadians);
-        }
+        headingOffsetRadians = normalizeRadians(headingRadians - rawHeading);
+        pinpointToFieldX = x - rawX;
+        pinpointToFieldY = y - rawY;
+        hasAprilTagFieldFix = true;
 
     }
 
     /**
-     * Reads the odometry pods and integrates the movement into the tracked field position.
-     * Call once per loop so field X/Y and the distance traveled stay current.
+     * Updates the continuously-running Pinpoint pose, then corrects it with an AprilTag field
+     * pose whenever Webcam 2 sees a known tag. Call once per loop.
      */
     public void updateOdometry() {
         if (pinpoint == null) return;
         pinpoint.update();
         Pose2D pose = pinpoint.getPosition();
+        double rawX = pose.getX(DistanceUnit.INCH);
+        double rawY = pose.getY(DistanceUnit.INCH);
+        double rawHeading = pose.getHeading(AngleUnit.RADIANS);
         double previousX = fieldX;
         double previousY = fieldY;
-        fieldX = pose.getX(DistanceUnit.INCH);
-        fieldY = pose.getY(DistanceUnit.INCH);
-        headingOffsetRadians = pose.getHeading(AngleUnit.RADIANS);
+
+        AprilTagVision.FieldPose tagPose = vision != null ? vision.getBestFieldPose() : null;
+        if (tagPose != null) {
+            lastTagFieldX = tagPose.xInches;
+            lastTagFieldY = tagPose.yInches;
+            lastTagHeadingRadians = tagPose.headingRadians;
+            lastTagId = tagPose.tagId;
+            lastTagName = tagPose.tagName;
+
+            // Determine the field transform that makes the raw Pinpoint pose agree with this tag.
+            double desiredHeadingOffset = normalizeRadians(tagPose.headingRadians - rawHeading);
+            double cos = Math.cos(desiredHeadingOffset);
+            double sin = Math.sin(desiredHeadingOffset);
+            double desiredOffsetX = tagPose.xInches - (cos * rawX - sin * rawY);
+            double desiredOffsetY = tagPose.yInches - (sin * rawX + cos * rawY);
+
+            if (!hasAprilTagFieldFix) {
+                // First known tag establishes the field origin exactly.
+                headingOffsetRadians = desiredHeadingOffset;
+                pinpointToFieldX = desiredOffsetX;
+                pinpointToFieldY = desiredOffsetY;
+                hasAprilTagFieldFix = true;
+            } else {
+                // Later tags gently remove drift rather than causing a disruptive jump.
+                double gain = Math.max(0.0, Math.min(1.0, APRILTAG_CORRECTION_GAIN));
+                headingOffsetRadians = normalizeRadians(headingOffsetRadians
+                        + gain * normalizeRadians(desiredHeadingOffset - headingOffsetRadians));
+                pinpointToFieldX += gain * (desiredOffsetX - pinpointToFieldX);
+                pinpointToFieldY += gain * (desiredOffsetY - pinpointToFieldY);
+            }
+        }
+
+        double cos = Math.cos(headingOffsetRadians);
+        double sin = Math.sin(headingOffsetRadians);
+        fieldX = pinpointToFieldX + cos * rawX - sin * rawY;
+        fieldY = pinpointToFieldY + sin * rawX + cos * rawY;
         distanceTraveled += Math.hypot(fieldX - previousX, fieldY - previousY);
     }
+
+    /** True after a known AprilTag has established/corrected the official field coordinates. */
+    public boolean hasAprilTagFieldFix() { return hasAprilTagFieldFix; }
+
+    public double getLastTagFieldX() { return lastTagFieldX; }
+    public double getLastTagFieldY() { return lastTagFieldY; }
+    public double getLastTagHeadingRadians() { return lastTagHeadingRadians; }
+    public int getLastTagId() { return lastTagId; }
+    public String getLastTagName() { return lastTagName; }
 
     private static double normalizeRadians(double radians) {
         double twoPi = 2.0 * Math.PI;

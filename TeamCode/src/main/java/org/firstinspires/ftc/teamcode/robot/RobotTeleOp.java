@@ -207,12 +207,20 @@ public class RobotTeleOp extends LinearOpMode {
 
             telemetry.addLine("------------------------------");
             telemetry.addData("Pinpoint", robot.isPinpointReady() ? "READY" : "NOT FOUND - check I2C name 'pinpoint'");
-            telemetry.addData("Pinpoint Field X (in)", "%.1f", robot.getFieldX());
-            telemetry.addData("Pinpoint Field Y (in)", "%.1f", robot.getFieldY());
-            telemetry.addData("Pinpoint Heading (deg)", "%.1f", Math.toDegrees(robot.getHeadingRadians()));
+            telemetry.addData("Field coordinate status", robot.hasAprilTagFieldFix()
+                    ? "Pinpoint + AprilTag correction" : "Pinpoint local only - show Webcam 2 a field tag");
+            telemetry.addData("FIELD X (in, center = 0)", "%.1f", robot.getFieldX());
+            telemetry.addData("FIELD Y (in, center = 0)", "%.1f", robot.getFieldY());
+            telemetry.addData("FIELD Heading (deg)", "%.1f", Math.toDegrees(robot.getHeadingRadians()));
             telemetry.addData("Pinpoint X encoder", robot.getParallelEncoderTicks());
             telemetry.addData("Pinpoint Y encoder", robot.getPerpendicularEncoderTicks());
             telemetry.addData("Distance Traveled (in)", "%.1f", robot.getDistanceTraveled());
+            if (robot.hasAprilTagFieldFix()) {
+                telemetry.addData("Last AprilTag", "%d: %s", robot.getLastTagId(), robot.getLastTagName());
+                telemetry.addData("Last tag field X/Y", "%.1f, %.1f", robot.getLastTagFieldX(), robot.getLastTagFieldY());
+                telemetry.addData("Last tag heading (deg)", "%.1f",
+                        Math.toDegrees(robot.getLastTagHeadingRadians()));
+            }
 
             telemetry.addLine("------------------------------");
             telemetry.addData("AprilTags Visible", detections != null ? detections.size() : 0);
