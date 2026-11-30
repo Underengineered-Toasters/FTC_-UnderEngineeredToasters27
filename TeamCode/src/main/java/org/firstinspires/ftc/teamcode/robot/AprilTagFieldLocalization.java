@@ -100,6 +100,14 @@ public class AprilTagFieldLocalization extends LinearOpMode {
 
                 telemetry.addData("Tags detected", detections.size());
                 telemetry.addData("Camera state", portal.getCameraState());
+                telemetry.addData("Camera resolution", "%d x %d", CAMERA_WIDTH, CAMERA_HEIGHT);
+                telemetry.addData("Camera mount (in)", "X %.2f  Y %.2f  Z %.2f",
+                        CAMERA_X_INCHES, CAMERA_Y_INCHES, CAMERA_Z_INCHES);
+                telemetry.addData("Camera orientation (deg)", "Yaw %.1f  Pitch %.1f  Roll %.1f",
+                        CAMERA_YAW_DEGREES, CAMERA_PITCH_DEGREES, CAMERA_ROLL_DEGREES);
+                telemetry.addData("Lens calibration", USE_CUSTOM_INTRINSICS
+                        ? String.format("FX %.2f  FY %.2f  CX %.2f  CY %.2f", FX, FY, CX, CY)
+                        : "not entered - using SDK/default calibration");
                 if (best == null) {
                     telemetry.addLine("No known field AprilTag visible.");
                 } else {
