@@ -1,5 +1,6 @@
 package org.firstinspires.ftc.teamcode.pedro;
 
+import com.acmerobotics.dashboard.config.Config;
 import com.pedropathing.algorithm.Foresight;
 import com.pedropathing.algorithm.ForesightConfig;
 import com.pedropathing.controllers.Controller;
@@ -17,13 +18,14 @@ import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 
 /** Hardware and calibrated Pedro Pathing configuration for the competition robot. */
+@Config
 public final class Constants {
-    private Constants() { }
+    private Constants() {}
 
     /** Safety switch for generated autonomous paths. Set true only after confirming localization. */
     public static final boolean AUTONOMOUS_ARMED = true;
 
-    public static MecanumConfig drivetrainConfig = new MecanumConfig(c -> {
+    public static final MecanumConfig drivetrainConfig = new MecanumConfig(c -> {
         c.frontLeftName.set("frontleft");
         c.frontRightName.set("frontright");
         c.backLeftName.set("backleft");
@@ -37,7 +39,7 @@ public final class Constants {
     });
 
     // Values measured with the team's Two Wheel AutoTune procedure.
-    public static TwoWheelConfig localizerConfig = new TwoWheelConfig(c -> {
+    public static final TwoWheelConfig localizerConfig = new TwoWheelConfig(c -> {
         // The dedicated odometry pods are connected to the encoder pins of these motor ports.
         c.xPodName.set("frontleft");
         c.yPodName.set("frontright");
@@ -54,7 +56,7 @@ public final class Constants {
         )));
     });
 
-    public static ForesightConfig foresightConfig = new ForesightConfig(c -> {
+    public static final ForesightConfig foresightConfig = new ForesightConfig(c -> {
         Controller primaryForward = Controller.proportional(0.3);
         Controller secondaryForward = Controller.proportional(0.1);
         Controller primaryStrafe = Controller.proportional(0.3);
