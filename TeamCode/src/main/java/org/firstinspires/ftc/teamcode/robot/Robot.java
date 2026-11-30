@@ -48,8 +48,10 @@ public class Robot {
     private DcMotor backLeftDrive;
     private DcMotor backRightDrive;
 
-    private double leftPower = 0.0;
-    private double rightPower = 0.0;
+    private double frontLeftPower = 0.0;
+    private double frontRightPower = 0.0;
+    private double backLeftPower = 0.0;
+    private double backRightPower = 0.0;
 
     // ------------------------------------------------------------------
     // Odometry -> field position tracking
@@ -338,11 +340,6 @@ public class Robot {
         return wrapped;
     }
 
-    /** Tank-style convenience (no strafe). Kept so existing OpModes compile unchanged. */
-    public void drive(double forward, double turn) {
-        drive(forward, 0.0, turn);
-    }
-
     /** Mecanum drive. forward/strafe/turn are each in [-1, 1]; positive strafe drives right. */
     public void drive(double forward, double strafe, double turn) {
         double fl = forward + strafe + turn;
@@ -365,8 +362,10 @@ public class Robot {
         if (backLeftDrive != null) backLeftDrive.setPower(bl);
         if (backRightDrive != null) backRightDrive.setPower(br);
 
-        leftPower = (fl + bl) / 2.0;
-        rightPower = (fr + br) / 2.0;
+        frontLeftPower = fl;
+        frontRightPower = fr;
+        backLeftPower = bl;
+        backRightPower = br;
     }
 
     public void setMatchLoaderDown(boolean down) {
@@ -404,12 +403,20 @@ public class Robot {
         return Collections.emptyList();
     }
 
-    public double getLeftPower() {
-        return leftPower;
+    public double getFrontLeftPower() {
+        return frontLeftPower;
     }
 
-    public double getRightPower() {
-        return rightPower;
+    public double getFrontRightPower() {
+        return frontRightPower;
+    }
+
+    public double getBackLeftPower() {
+        return backLeftPower;
+    }
+
+    public double getBackRightPower() {
+        return backRightPower;
     }
 
     public void close() {
