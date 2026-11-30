@@ -1,12 +1,15 @@
 package org.firstinspires.ftc.teamcode.robot;
 
 import com.qualcomm.hardware.rev.RevHubOrientationOnRobot;
+import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.hardware.IMU;
 import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.robotcore.hardware.TouchSensor;
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
+import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
+import org.firstinspires.ftc.robotcore.external.navigation.Pose2D;
 import org.firstinspires.ftc.teamcode.robot.subsystems.Shooter;
 import org.firstinspires.ftc.teamcode.robot.subsystems.intake;
 import org.firstinspires.ftc.teamcode.robot.subsystems.shooter1;
@@ -38,9 +41,9 @@ public class Robot {
 
     public AprilTagVision vision = new AprilTagVision();
 
-    // 2 Odometry pods (dead wheels plugged into the frontleft / frontright motor encoder ports)
-    public DcMotor parallelEncoder;     // forward pod: parallel to the drive direction (forward/backward)
-    public DcMotor perpendicularEncoder;// strafe pod: perpendicular to the drive direction (side-to-side)
+    /** One goBILDA Pinpoint reads both odometry pods and supplies robot X/Y/heading. */
+    private GoBildaPinpointDriver pinpoint;
+    private boolean pinpointReady;
 
     // Mecanum drivetrain (names/directions mirror MecanumDriveTest.java)
     private DcMotor frontLeftDrive;
@@ -68,28 +71,10 @@ public class Robot {
     private static final String[] IMU_NAMES = {"imu", "IMU", "imu1"};
     private String imuName = null;
 
-    // Measured by the team's Pedro Two Wheel AutoTune procedure.
-    public static final double FORWARD_TICKS_TO_INCHES = 0.0016335172015208453;
-    public static final double STRAFE_TICKS_TO_INCHES  = 0.0018013083543485444;
-
     private double fieldX = 0.0;                // inches, Pedro frame (0 = left edge of the field)
     private double fieldY = 0.0;                // inches, Pedro frame (0 = bottom edge of the field)
     private double headingOffsetRadians = 0.0;  // aligns raw IMU yaw with a chosen field heading
     private double distanceTraveled = 0.0;      // total odometry path length, inches
-
-    private int previousForwardTicks = 0;
-    private int previousStrafeTicks = 0;
-
-    // Pod motion indicators. A pod counts as "in motion" while its ticks keep changing, and stays
-    // "in motion" for a short grace period afterwards so the Driver Station telemetry is readable
-    // instead of flickering on and off every loop.
-    public static final double ODOM_MOTION_THRESHOLD_INCHES = 0.001; // smallest change that counts as movement
-    public static final long ODOM_MOTION_TIMEOUT_MS = 250;           // how long "in motion" lingers
-
-    private boolean forwardPodMoving = false;
-    private boolean strafePodMoving = false;
-    private long lastForwardMoveMs = 0;
-    private long lastStrafeMoveMs = 0;
 
     public void init(HardwareMap hardwareMap) {
         initDriveAndOdometry(hardwareMap);
@@ -172,29 +157,31 @@ public class Robot {
             imu = null;
         }
 
-        // These existing encoder ports are also used as the two odometry inputs.
-        parallelEncoder = hardwareMap.get(DcMotor.class, "frontleft");
-        perpendicularEncoder = hardwareMap.get(DcMotor.class, "frontright");
-        resetOdomEncoders();
+        try {
+            pinpoint = hardwareMap.get(GoBildaPinpointDriver.class, "pinpoint");
+            pinpoint.setEncoderResolution(GoBildaPinpointDriver.GoBildaOdometryPods.goBILDA_4_BAR_POD);
+            pinpoint.setOffsets(0.0, 0.0, DistanceUnit.INCH);
+            pinpoint.setEncoderDirections(GoBildaPinpointDriver.EncoderDirection.FORWARD,
+                    GoBildaPinpointDriver.EncoderDirection.FORWARD);
+            pinpoint.resetPosAndIMU();
+            pinpoint.setPosition(new Pose2D(DistanceUnit.INCH, 0, 0, AngleUnit.DEGREES, 0));
+            pinpointReady = true;
+        } catch (RuntimeException error) {
+            pinpoint = null;
+            pinpointReady = false;
+        }
     }
 
-    public void resetOdomEncoders() {
-        if (parallelEncoder != null) {
-            parallelEncoder.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
-            parallelEncoder.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
-        }
-        if (perpendicularEncoder != null) {
-            perpendicularEncoder.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
-            perpendicularEncoder.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
-        }
+    public boolean isPinpointReady() {
+        return pinpointReady;
     }
 
     public int getParallelEncoderTicks() {
-        return parallelEncoder != null ? parallelEncoder.getCurrentPosition() : 0;
+        return pinpoint != null ? pinpoint.getEncoderX() : 0;
     }
 
     public int getPerpendicularEncoderTicks() {
-        return perpendicularEncoder != null ? perpendicularEncoder.getCurrentPosition() : 0;
+        return pinpoint != null ? pinpoint.getEncoderY() : 0;
     }
 
     /** Y odometry data: forward/backward pod ticks ("frontleft"). */
@@ -219,12 +206,12 @@ public class Robot {
 
     /** True while the forward (Y) odometry pod is reporting movement. */
     public boolean isForwardPodMoving() {
-        return forwardPodMoving;
+        return pinpointReady;
     }
 
     /** True while the strafe (X) odometry pod is reporting movement. */
     public boolean isStrafePodMoving() {
-        return strafePodMoving;
+        return pinpointReady;
     }
 
     // ------------------------------------------------------------------
@@ -243,6 +230,9 @@ public class Robot {
 
     /** Current heading in radians, Pedro convention (0 = facing +x, counterclockwise positive). */
     public double getHeadingRadians() {
+        if (pinpoint != null) {
+            return pinpoint.getPosition().getHeading(AngleUnit.RADIANS);
+        }
         if (imu == null) {
             return normalizeRadians(headingOffsetRadians);
         }
@@ -278,6 +268,9 @@ public class Robot {
      * pose you pass to follower.setPose(...)). Coordinates are inches; heading is radians.
      */
     public void setPose(double x, double y, double headingRadians) {
+        if (pinpoint != null) {
+            pinpoint.setPosition(new Pose2D(DistanceUnit.INCH, x, y, AngleUnit.RADIANS, headingRadians));
+        }
         fieldX = x;
         fieldY = y;
         distanceTraveled = 0.0;
@@ -289,8 +282,6 @@ public class Robot {
             headingOffsetRadians = normalizeRadians(headingRadians);
         }
 
-        previousForwardTicks = getForwardPodTicks();
-        previousStrafeTicks = getStrafePodTicks();
     }
 
     /**
@@ -298,35 +289,15 @@ public class Robot {
      * Call once per loop so field X/Y and the distance traveled stay current.
      */
     public void updateOdometry() {
-        int forwardTicks = getForwardPodTicks();
-        int strafeTicks = getStrafePodTicks();
-
-        double deltaForward = FORWARD_TICKS_TO_INCHES * (forwardTicks - previousForwardTicks);
-        double deltaStrafe = STRAFE_TICKS_TO_INCHES * (strafeTicks - previousStrafeTicks);
-        previousForwardTicks = forwardTicks;
-        previousStrafeTicks = strafeTicks;
-
-        // Update the "in motion" indicators used by the Driver Station telemetry.
-        long now = System.currentTimeMillis();
-        if (Math.abs(deltaForward) > ODOM_MOTION_THRESHOLD_INCHES) {
-            lastForwardMoveMs = now;
-        }
-        if (Math.abs(deltaStrafe) > ODOM_MOTION_THRESHOLD_INCHES) {
-            lastStrafeMoveMs = now;
-        }
-        forwardPodMoving = (now - lastForwardMoveMs) < ODOM_MOTION_TIMEOUT_MS;
-        strafePodMoving = (now - lastStrafeMoveMs) < ODOM_MOTION_TIMEOUT_MS;
-
-        // Rotate the robot-frame deltas (forward, strafe) into the field frame. This mirrors the
-        // math inside Pedro's TwoWheelLocalizer so the numbers agree with Pedro's pose.
-        double heading = getHeadingRadians();
-        double cos = Math.cos(heading);
-        double sin = Math.sin(heading);
-
-        fieldX += deltaForward * cos - deltaStrafe * sin;
-        fieldY += deltaForward * sin + deltaStrafe * cos;
-
-        distanceTraveled += Math.hypot(deltaForward, deltaStrafe);
+        if (pinpoint == null) return;
+        pinpoint.update();
+        Pose2D pose = pinpoint.getPosition();
+        double previousX = fieldX;
+        double previousY = fieldY;
+        fieldX = pose.getX(DistanceUnit.INCH);
+        fieldY = pose.getY(DistanceUnit.INCH);
+        headingOffsetRadians = pose.getHeading(AngleUnit.RADIANS);
+        distanceTraveled += Math.hypot(fieldX - previousX, fieldY - previousY);
     }
 
     private static double normalizeRadians(double radians) {

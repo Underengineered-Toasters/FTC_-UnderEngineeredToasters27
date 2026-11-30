@@ -206,16 +206,12 @@ public class RobotTeleOp extends LinearOpMode {
             telemetry.addData("Match Loader Pos", "%.2f", robot.getMatchLoaderPosition());
 
             telemetry.addLine("------------------------------");
-            telemetry.addData("IMU", robot.isImuReady()
-                    ? "OK (" + robot.getImuName() + ")"
-                    : "NOT FOUND - check robot config");
-            telemetry.addData("X Odom", robot.isStrafePodMoving() ? "in motion" : "stopped");
-            telemetry.addData("Y Odom", robot.isForwardPodMoving() ? "in motion" : "stopped");
-            telemetry.addData("Parallel Odom Ticks", robot.getParallelEncoderTicks());
-            telemetry.addData("Perpendicular Odom Ticks", robot.getPerpendicularEncoderTicks());
-            telemetry.addData("Field X (in)", "%.1f", robot.getFieldX());
-            telemetry.addData("Field Y (in)", "%.1f", robot.getFieldY());
-            telemetry.addData("Heading (deg)", "%.1f", Math.toDegrees(robot.getHeadingRadians()));
+            telemetry.addData("Pinpoint", robot.isPinpointReady() ? "READY" : "NOT FOUND - check I2C name 'pinpoint'");
+            telemetry.addData("Pinpoint Field X (in)", "%.1f", robot.getFieldX());
+            telemetry.addData("Pinpoint Field Y (in)", "%.1f", robot.getFieldY());
+            telemetry.addData("Pinpoint Heading (deg)", "%.1f", Math.toDegrees(robot.getHeadingRadians()));
+            telemetry.addData("Pinpoint X encoder", robot.getParallelEncoderTicks());
+            telemetry.addData("Pinpoint Y encoder", robot.getPerpendicularEncoderTicks());
             telemetry.addData("Distance Traveled (in)", "%.1f", robot.getDistanceTraveled());
 
             telemetry.addLine("------------------------------");
