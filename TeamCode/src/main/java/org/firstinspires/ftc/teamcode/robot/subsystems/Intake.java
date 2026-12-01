@@ -13,7 +13,7 @@ public class Intake {
     public static final double INTAKE_OUT = -1.0;
     public static final double INTAKE_STOP = 0.0;
 
-    private static final double TRANSFER_POWER = 1.0;
+    private static final double TRANSFER_POWER = -1.0;
 
     private DcMotor intakeMotor;
     private DcMotor transferMotor;

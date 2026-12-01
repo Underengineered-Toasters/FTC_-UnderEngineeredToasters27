@@ -19,13 +19,13 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Calibration OpMode to compare target and measured RPM using fixed PID gains and a feedforward table.
- * TARGET_RPM can also be edited live in FTC Dashboard.
+ * Calibration OpMode to compare target and measured RPM using PID gains and a feedforward table.
+ * The PID gains, integral limit, and both target RPM presets can be edited live in FTC Dashboard.
  *
  * Controls (Gamepad 1):
- *  - A: Toggle shooter, intake, and transfer ON / OFF
- *  - B: Stop shooter, intake, and transfer and reset the PIDF integrator
- *  - D-Pad Up / Down: Adjust target RPM by +/- 10
+ *  - A: Run shooter, intake, and transfer at the lower RPM preset
+ *  - B: Run shooter, intake, and transfer at the higher RPM preset
+ *  - Left bumper: Stop shooter, intake, and transfer
  *  - X: Record current (target RPM, measured RPM) entry into the table
  *  - Y: Print full sorted Target RPM -> Measured RPM table to Logcat / Telemetry
  */
@@ -44,39 +44,21 @@ public class ShotRpmTableCalibrator extends LinearOpMode {
     }
 
     private static final RpmPowerLookupTable FF_TABLE = new RpmPowerLookupTable(List.of(
-            new RpmPowerLookupTable.Entry(42.9, 0.05),
-            new RpmPowerLookupTable.Entry(257.1, 0.1),
-            new RpmPowerLookupTable.Entry(514.3, 0.15),
-            new RpmPowerLookupTable.Entry(728.6, 0.2),
-            new RpmPowerLookupTable.Entry(985.7, 0.25),
-            new RpmPowerLookupTable.Entry(1200, 0.3),
-            new RpmPowerLookupTable.Entry(1457.1, 0.35),
-            new RpmPowerLookupTable.Entry(1757.1, 0.4),
-            new RpmPowerLookupTable.Entry(2014.3, 0.45),
-            new RpmPowerLookupTable.Entry(2314.3, 0.5),
-            new RpmPowerLookupTable.Entry(2528.6, 0.55),
-            new RpmPowerLookupTable.Entry(2828.6, 0.6),
-            new RpmPowerLookupTable.Entry(3128.6, 0.65),
-            new RpmPowerLookupTable.Entry(3385.7, 0.7),
-            new RpmPowerLookupTable.Entry(3642.9, 0.75),
-            new RpmPowerLookupTable.Entry(3900, 0.8),
-            new RpmPowerLookupTable.Entry(4157.1, 0.85),
-            new RpmPowerLookupTable.Entry(4371.4, 0.9),
-            new RpmPowerLookupTable.Entry(4628.6, 0.95),
-            new RpmPowerLookupTable.Entry(4885.7, 1)));
+            new RpmPowerLookupTable.Entry(0, 0.0),
+            new RpmPowerLookupTable.Entry(2800, 0.594),
+            new RpmPowerLookupTable.Entry(3000, 0.631)));
 
-    private static final double KP = 0.00005;
-    private static final double KI = 0.000003;
-    private static final double KD = 0.00002;
-    private static final double KF = 0.000345;
-    private static final double TABLE_REFERENCE_KF = 0.00035;
-    private static final double MAX_I_ACCUM = 2000.0;
-
-    public static volatile double TARGET_RPM = 0.0;
+    public static volatile double KP = 0.001;
+    public static volatile double KI = 0.0;
+    public static volatile double KD = 0.0;
+    public static volatile double MAX_I_ACCUM = 2000.0;
+    public static volatile double LOWER_TARGET_RPM = 1000.0;
+    public static volatile double HIGHER_TARGET_RPM = 2900.0;
 
     private final List<ShotEntry> table = new ArrayList<>();
 
     private boolean enabled = false;
+    private boolean higherPresetSelected = false;
     private double integralSum = 0.0;
     private double lastMeasuredRpm = Double.NaN;
     private double lastFeedforwardPower = 0.0;
@@ -84,7 +66,6 @@ public class ShotRpmTableCalibrator extends LinearOpMode {
     private String lastRecordedText = "None yet (press X to record)";
 
     private boolean prevA = false, prevB = false, prevX = false, prevY = false;
-    private boolean prevUp = false, prevDown = false;
 
     @Override
     public void runOpMode() {
@@ -104,8 +85,8 @@ public class ShotRpmTableCalibrator extends LinearOpMode {
         try {
             shooter.stop();
             intake.init(hardwareMap);
-            telemetry.addLine("Gamepad 1: A toggles shooter and feed, B stops");
-            telemetry.addLine("D-pad Up/Down: target RPM +/-10");
+            telemetry.addLine("Gamepad 1: A selects lower RPM, B selects higher RPM");
+            telemetry.addLine("Left bumper stops shooter and feed");
             telemetry.addLine("X records RPM, Y shows recorded samples");
             telemetry.update();
             waitForStart();
@@ -117,24 +98,27 @@ public class ShotRpmTableCalibrator extends LinearOpMode {
 
                 updateControls();
 
-                double requestedRpm = TARGET_RPM;
+                double requestedRpm = enabled
+                        ? (higherPresetSelected ? HIGHER_TARGET_RPM : LOWER_TARGET_RPM)
+                        : 0.0;
                 double targetRpm = Double.isFinite(requestedRpm) ? Math.max(0.0, requestedRpm) : 0.0;
                 double measuredRpm = shooter.getPrimaryRPM();
-                double feedforwardPower = targetRpm > 0.0
-                        ? FF_TABLE.interpolatePower(targetRpm, 0.0)
-                                + (KF - TABLE_REFERENCE_KF) * targetRpm
-                        : 0.0;
-                lastFeedforwardPower = Range.clip(feedforwardPower, 0.0, 1.0);
+                lastFeedforwardPower = Range.clip(
+                        FF_TABLE.interpolatePower(targetRpm, 0.0), 0.0, 1.0);
 
                 double commandPower = 0.0;
                 boolean running = enabled && targetRpm > 0.0;
                 if (running) {
                     if (Double.isFinite(measuredRpm)) {
                         double error = targetRpm - measuredRpm;
+                        double requestedLimit = MAX_I_ACCUM;
+                        double integralLimit = Double.isFinite(requestedLimit)
+                                ? Math.max(0.0, requestedLimit)
+                                : 0.0;
                         integralSum = Range.clip(
                                 integralSum + error * dt,
-                                -MAX_I_ACCUM,
-                                MAX_I_ACCUM
+                                -integralLimit,
+                                integralLimit
                         );
                         // Use measured speed so a target change does not create a derivative spike.
                         double derivative = Double.isFinite(lastMeasuredRpm)
@@ -185,27 +169,18 @@ public class ShotRpmTableCalibrator extends LinearOpMode {
     }
 
     private void updateControls() {
-        if (gamepad1.a && !prevA) {
-            enabled = !enabled;
-            if (!enabled) {
+        boolean selectLower = gamepad1.a && !prevA;
+        boolean selectHigher = gamepad1.b && !prevB;
+        prevA = gamepad1.a;
+        prevB = gamepad1.b;
+        if (gamepad1.left_bumper) {
+            enabled = false;
+        } else if (selectLower != selectHigher) {
+            if (!enabled || higherPresetSelected != selectHigher) {
                 resetPidfState();
             }
-        }
-        prevA = gamepad1.a;
-
-        if (gamepad1.b && !prevB) {
-            enabled = false;
-            resetPidfState();
-        }
-        prevB = gamepad1.b;
-
-        boolean up = gamepad1.dpad_up && !prevUp;
-        boolean down = gamepad1.dpad_down && !prevDown;
-        prevUp = gamepad1.dpad_up;
-        prevDown = gamepad1.dpad_down;
-
-        if (up != down) {
-            TARGET_RPM = Math.max(0.0, TARGET_RPM + (up ? 10.0 : -10.0));
+            higherPresetSelected = selectHigher;
+            enabled = true;
         }
     }
 
@@ -244,7 +219,7 @@ public class ShotRpmTableCalibrator extends LinearOpMode {
         telemetry.addData("Shooter Power", "%.3f", lastOutputPower);
         telemetry.addData("PIDF", Double.isFinite(measuredRpm) ? "Enabled" : "Disabled");
         telemetry.addData("FF Power", "%.3f", lastFeedforwardPower);
-        telemetry.addData("Gains", "P=%.5f I=%.6f D=%.6f F=%.6f", KP, KI, KD, KF);
+        telemetry.addData("Gains", "P=%.6f I=%.6f D=%.6f", KP, KI, KD);
         telemetry.addData("Entries Recorded", table.size());
         telemetry.addData("Last Recorded", lastRecordedText);
 
