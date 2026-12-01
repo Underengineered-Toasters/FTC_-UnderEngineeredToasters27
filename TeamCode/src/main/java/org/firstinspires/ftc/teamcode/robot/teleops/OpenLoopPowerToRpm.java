@@ -10,10 +10,8 @@ import org.firstinspires.ftc.teamcode.robot.subsystems.DualShooterSubsystem;
 import org.firstinspires.ftc.teamcode.robot.subsystems.Intake;
 
 /**
- * Open-loop power-to-RPM test OpMode for the belted dual shooter.
- * Commands the same power magnitude to each configured shooter without PIDF.
- * Optional hub encoder inputs measure motor RPM independently of the servo power commands.
- * Adjust MOTOR_POWER live in FTC Dashboard or via Gamepad 1 D-Pad.
+ * Open-loop power-to-RPM test OpMode for the shooter servo.
+ * Optional hub encoder input measures motor RPM independently of the servo power command.
  *
  * Controls:
  *  - Gamepad 1 A: Toggle shooter, intake, and transfer ON / OFF
@@ -43,7 +41,7 @@ public class OpenLoopPowerToRpm extends LinearOpMode {
         DualShooterSubsystem shooter = DualShooterSubsystem.tryCreateServoShooter(hardwareMap);
         if (shooter == null) {
             telemetry.addLine("No shooter found. Check the active Control Hub configuration.");
-            telemetry.addLine("Use Continuous Rotation Servo entries named shooter1 and shooter2.");
+            telemetry.addLine("Expected a Continuous Rotation Servo named shooter.");
             telemetry.update();
             waitForStart();
             return;
@@ -67,19 +65,19 @@ public class OpenLoopPowerToRpm extends LinearOpMode {
                 boolean recordSample = gamepad1.x && !prevX;
                 prevX = gamepad1.x;
 
-                telemetry.addData("Shooter Control", "Servo ports");
+                telemetry.addData("Shooter Control", "Servo port");
                 telemetry.addData("Status", enabled ? "RUNNING" : "STOPPED (Press A)");
                 telemetry.addData("Dashboard / D-pad Power", "%.3f", requestedPower);
                 telemetry.addData("Applied Power", "%.3f", appliedPower);
                 double masterPower = shooter.getMasterPower();
                 String primaryPower = Double.isNaN(masterPower)
                         ? "Not mapped" : String.format("%.3f", masterPower);
-                telemetry.addData("Servo 1 Power", primaryPower);
+                telemetry.addData("Servo Power", primaryPower);
                 String primaryRPM = formatMotorRPM(shooter.getPrimaryRPM());
                 telemetry.addData("Primary RPM", primaryRPM);
                 if (recordSample) {
                     lastSample = String.format(
-                            "Command %.3f | Servo 1 %s (%s)",
+                            "Command %.3f | Servo %s (%s)",
                             appliedPower, primaryPower, primaryRPM);
                 }
                 telemetry.addData("Last Recorded Sample", lastSample);

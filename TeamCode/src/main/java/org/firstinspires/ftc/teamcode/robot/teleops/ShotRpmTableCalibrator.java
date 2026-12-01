@@ -48,7 +48,7 @@ public class ShotRpmTableCalibrator extends LinearOpMode {
             new RpmPowerLookupTable.Entry(2800, 0.594),
             new RpmPowerLookupTable.Entry(3000, 0.631)));
 
-    public static volatile double KP = 0.001;
+    public static volatile double KP = 0.0002;
     public static volatile double KI = 0.0;
     public static volatile double KD = 0.0;
     public static volatile double MAX_I_ACCUM = 2000.0;
@@ -219,7 +219,7 @@ public class ShotRpmTableCalibrator extends LinearOpMode {
         telemetry.addData("Shooter Power", "%.3f", lastOutputPower);
         telemetry.addData("PIDF", Double.isFinite(measuredRpm) ? "Enabled" : "Disabled");
         telemetry.addData("FF Power", "%.3f", lastFeedforwardPower);
-        telemetry.addData("Gains", "P=%.6f I=%.6f D=%.6f", KP, KI, KD);
+        telemetry.addData("Gains", "P=%.6f I=%.6f D=%.9f", KP, KI, KD);
         telemetry.addData("Entries Recorded", table.size());
         telemetry.addData("Last Recorded", lastRecordedText);
 
