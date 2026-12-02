@@ -1,13 +1,13 @@
-package org.firstinspires.ftc.teamcode.testing; // Package
-
-import androidx.emoji2.text.flatbuffer.Constants;
+package org.firstinspires.ftc.teamcode.testing;
 
 import com.pedropathing.follower.Follower;
 import com.pedropathing.math.Pose;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
-import org.firstinspires.ftc.teamcode.DualShooterKinemat;
 
+import org.firstinspires.ftc.teamcode.pedro.Constants;
+
+/** Read-only Pedro pose display (no driving). */
 @TeleOp(name = "Pedro Odometry Test", group = "Testing")
 public class PedroOdometryTest extends LinearOpMode {
 
@@ -15,19 +15,20 @@ public class PedroOdometryTest extends LinearOpMode {
     public void runOpMode() {
         telemetry.addLine("Ready to initialize odometry.");
         telemetry.update();
-        Follower follower = Constants.createFollower(hardwareMap);
-        follower.setStartingPose(new Pose(0, 0, 0));
+        Follower follower = Constants.create(hardwareMap);
 
         waitForStart();
+        follower.setPose(Pose.zero());
 
         while (opModeIsActive()) {
-            telemetry.addData("Status", "Running");
-            telemetry.update();
             follower.update();
-            telemetry.addData("X", follower.getPose().getX());
-            telemetry.addData("Y", telemetry.getPose().getY());
-            telemetry.addData("Heading (deg)", Math.toDegrees(follower.getPose().getHeading()));
+            Pose pose = follower.pose();
+            telemetry.addData("Status", "Running");
+            telemetry.addData("X", "%.2f", pose.x());
+            telemetry.addData("Y", "%.2f", pose.y());
+            telemetry.addData("Heading (deg)", "%.1f", Math.toDegrees(pose.heading()));
+            telemetry.update();
         }
+        follower.stop();
     }
 }
-
