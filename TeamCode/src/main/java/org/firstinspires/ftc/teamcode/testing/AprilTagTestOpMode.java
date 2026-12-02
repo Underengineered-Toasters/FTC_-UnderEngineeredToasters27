@@ -2,10 +2,12 @@ package org.firstinspires.ftc.teamcode.testing;
 
 import android.util.Size;
 
+import com.acmerobotics.dashboard.FtcDashboard;
 import com.acmerobotics.dashboard.config.Config;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 
+import org.firstinspires.ftc.robotcore.external.stream.CameraStreamSource;
 import org.firstinspires.ftc.teamcode.robot.teleops.AprilTagTargets;
 import org.firstinspires.ftc.teamcode.robot.teleops.AprilTagVision;
 import org.firstinspires.ftc.vision.apriltag.AprilTagDetection;
@@ -17,9 +19,9 @@ import java.util.List;
 @TeleOp(name = "AprilTag Test", group = "Vision")
 public class AprilTagTestOpMode extends LinearOpMode {
 
-    // Set before INIT. Use 640 x 480 to compare with the LifeCam's 720p mode.
-    public static int CAMERA_WIDTH = 1280;
-    public static int CAMERA_HEIGHT = 720;
+    // Set before INIT. The Logitech C270 uses the SDK's built-in calibration at the default size.
+    public static int CAMERA_WIDTH = AprilTagVision.DEFAULT_CAMERA_RESOLUTION.getWidth();
+    public static int CAMERA_HEIGHT = AprilTagVision.DEFAULT_CAMERA_RESOLUTION.getHeight();
 
     private final AprilTagVision vision = new AprilTagVision();
 
@@ -27,7 +29,14 @@ public class AprilTagTestOpMode extends LinearOpMode {
     public void runOpMode() {
         Size resolution = new Size(CAMERA_WIDTH, CAMERA_HEIGHT);
         vision.init(hardwareMap, resolution);
+        FtcDashboard dashboard = FtcDashboard.getInstance();
+        CameraStreamSource cameraSource = vision.getCameraSource();
+        boolean streamRequested = dashboard != null && cameraSource != null;
         try {
+            if (streamRequested) {
+                dashboard.startCameraStream(cameraSource, 15);
+            }
+
             while (!isStarted() && !isStopRequested()) {
                 showDetections(resolution);
                 sleep(50);
@@ -39,7 +48,13 @@ public class AprilTagTestOpMode extends LinearOpMode {
                 sleep(50);
             }
         } finally {
-            vision.close();
+            try {
+                if (streamRequested) {
+                    dashboard.stopCameraStream();
+                }
+            } finally {
+                vision.close();
+            }
         }
     }
 
