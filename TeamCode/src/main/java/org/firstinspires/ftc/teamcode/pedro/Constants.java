@@ -39,8 +39,8 @@ public final class Constants {
     // Values measured with the team's Two Wheel AutoTune procedure.
     public static TwoWheelConfig localizerConfig = new TwoWheelConfig(c -> {
         // The dedicated odometry pods are connected to the encoder pins of these motor ports.
-        c.xPodName.set("frontleft");
-        c.yPodName.set("frontright");
+        c.xPodName.set("strafeOdo");
+        c.yPodName.set("forwardOdo");
         c.imuName.set("imu");
         c.xPodOffset.set(-3.793554066902618);
         c.yPodOffset.set(-6.191647312322701);

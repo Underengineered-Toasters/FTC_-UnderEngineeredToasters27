@@ -42,7 +42,7 @@ Team name Underengineered Toasters, team number 36424. No other binding assets.
 
 ## Evidence on Hand
 
-Robot code in `TeamCode/src/main/java/org/firstinspires/ftc/teamcode/` (opmodes, `AprilTagVision`, `Shooter`, `intake`). No existing UI assets, logos, or imagery; do not fabricate any.
+Robot code in `TeamCode/src/main/java/org/firstinspires/ftc/teamcode/` (opmodes, `AprilTagVision`, `Shooter`, `Intake`). No existing UI assets, logos, or imagery; do not fabricate any.
 
 ## Product Principles
 

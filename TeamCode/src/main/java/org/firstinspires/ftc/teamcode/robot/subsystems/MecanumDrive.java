@@ -44,8 +44,8 @@ import org.firstinspires.ftc.teamcode.messages.DriveCommandMessage;
 import org.firstinspires.ftc.teamcode.messages.MecanumCommandMessage;
 import org.firstinspires.ftc.teamcode.messages.MecanumLocalizerInputsMessage;
 import org.firstinspires.ftc.teamcode.messages.PoseMessage;
-import org.firstinspires.ftc.teamcode.robot.Drawing;
-import org.firstinspires.ftc.teamcode.robot.Localizer;
+import org.firstinspires.ftc.teamcode.robot.teleops.Drawing;
+import org.firstinspires.ftc.teamcode.messages.Localizer;
 
 import java.lang.Math;
 import java.util.Arrays;
