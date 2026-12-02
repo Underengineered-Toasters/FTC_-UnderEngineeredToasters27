@@ -17,6 +17,9 @@ import java.util.List;
 
 public class AprilTagVision {
 
+    // The FTC SDK includes Logitech C270 lens calibration at this resolution.
+    public static final Size DEFAULT_CAMERA_RESOLUTION = new Size(640, 480);
+
     public static final String RED_SCORING  = "RED SCORING";
     public static final String RED_AUDIENCE = "RED AUDIENCE";
     public static final String BLUE_AUDIENCE = "BLUE AUDIENCE";
@@ -34,7 +37,7 @@ public class AprilTagVision {
     private VisionPortal visionPortal;
 
     public void init(HardwareMap hardwareMap) {
-        init(hardwareMap, null);
+        init(hardwareMap, DEFAULT_CAMERA_RESOLUTION);
     }
 
     public void init(HardwareMap hardwareMap, Size resolution) {
@@ -44,10 +47,9 @@ public class AprilTagVision {
                 .setOutputUnits(DistanceUnit.INCH, AngleUnit.DEGREES)
                 .build();
 
-        // "Webcam 1" must match the name in Driver Station configuration
         try {
             VisionPortal.Builder portal = new VisionPortal.Builder()
-                    .setCamera(hardwareMap.get(WebcamName.class, "Webcam 1"))
+                    .setCamera(hardwareMap.get(WebcamName.class, "AprilTag Cam"))
                     .addProcessor(aprilTag);
             if (resolution != null) {
                 portal.setCameraResolution(resolution);

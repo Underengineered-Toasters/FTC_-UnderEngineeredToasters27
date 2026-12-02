@@ -23,7 +23,7 @@ import java.util.List;
 /** Tracks the largest circular yellow object in the webcam view. */
 @TeleOp(name = "Pollen Tracker", group = "Vision")
 public class PollenTracker extends LinearOpMode {
-    private static final String WEBCAM_NAME = "Webcam 1";
+    private static final String WEBCAM_NAME = "Pollen Detection Cam";
     private static final int FRAME_WIDTH = 320;
     private static final int FRAME_HEIGHT = 240;
     // Replace with the radius reported by telemetry when the pollen is exactly 12 inches away.
