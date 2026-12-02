@@ -8,11 +8,9 @@ import com.pedropathing.math.Matrix;
 import com.pedropathing.math.Vector2D;
 import com.pedropathing.revhub.drivetrains.Mecanum;
 import com.pedropathing.revhub.drivetrains.MecanumConfig;
-import com.pedropathing.revhub.localizers.Encoder;
-import com.pedropathing.revhub.localizers.RevHubIMU;
-import com.pedropathing.revhub.localizers.TwoWheelConfig;
-import com.pedropathing.revhub.localizers.TwoWheelLocalizer;
-import com.qualcomm.hardware.rev.RevHubOrientationOnRobot;
+import com.pedropathing.revhub.localizers.PinpointConfig;
+import com.pedropathing.revhub.localizers.PinpointLocalizer;
+import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 
@@ -21,7 +19,7 @@ public final class Constants {
     private Constants() { }
 
     /** Safety switch for generated autonomous paths. Set true only after confirming localization. */
-    public static final boolean AUTONOMOUS_ARMED = true;
+    public static final boolean AUTONOMOUS_ARMED = false;
 
     public static MecanumConfig drivetrainConfig = new MecanumConfig(c -> {
         c.frontLeftName.set("frontleft");
@@ -36,22 +34,18 @@ public final class Constants {
         c.manualBrakeMode.set(true);
     });
 
-    // Values measured with the team's Two Wheel AutoTune procedure.
-    public static TwoWheelConfig localizerConfig = new TwoWheelConfig(c -> {
-        // The dedicated odometry pods are connected to the encoder pins of these motor ports.
-        c.xPodName.set("strafeOdo");
-        c.yPodName.set("forwardOdo");
-        c.imuName.set("imu");
-        c.xPodOffset.set(-3.793554066902618);
-        c.yPodOffset.set(-6.191647312322701);
-        c.forwardTicksToInches.set(0.0016335172015208453);
-        c.strafeTicksToInches.set(0.0018013083543485444);
-        c.xPodDirection.set(Encoder.FORWARD);
-        c.yPodDirection.set(Encoder.FORWARD);
-        c.imu.set(new RevHubIMU(new RevHubOrientationOnRobot(
-                RevHubOrientationOnRobot.LogoFacingDirection.FORWARD,
-                RevHubOrientationOnRobot.UsbFacingDirection.RIGHT
-        )));
+    // goBILDA Pinpoint: both pods plug into the Pinpoint, which supplies X, Y and heading (own IMU).
+    // Offsets use goBILDA's convention (inches, measured from the robot's center of rotation):
+    //   xPodOffset = sideways distance of the FORWARD-measuring pod; LEFT of center is positive.
+    //   yPodOffset = forward distance of the STRAFE-measuring pod; FORWARD of center is positive.
+    // TODO: confirm signs on the robot (spin-in-place test in OdometryCalibrationDrive).
+    public static PinpointConfig localizerConfig = new PinpointConfig(c -> {
+        c.name.set("pinpoint");
+        c.xPodOffset.set(5.9);
+        c.yPodOffset.set(1.0);
+        c.xPodDirection.set(GoBildaPinpointDriver.EncoderDirection.FORWARD);
+        c.yPodDirection.set(GoBildaPinpointDriver.EncoderDirection.FORWARD);
+        c.podType.set(GoBildaPinpointDriver.GoBildaOdometryPods.goBILDA_4_BAR_POD);
     });
 
     public static ForesightConfig foresightConfig = new ForesightConfig(c -> {
@@ -79,7 +73,7 @@ public final class Constants {
 
     public static Follower create(HardwareMap hardwareMap) {
         return new Follower(
-                new TwoWheelLocalizer(hardwareMap, localizerConfig),
+                new PinpointLocalizer(hardwareMap, localizerConfig),
                 new Mecanum(hardwareMap, drivetrainConfig),
                 new Foresight(foresightConfig)
         );
