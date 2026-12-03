@@ -11,6 +11,7 @@ import com.pedropathing.revhub.drivetrains.MecanumConfig;
 import com.pedropathing.revhub.localizers.PinpointConfig;
 import com.pedropathing.revhub.localizers.PinpointLocalizer;
 import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
+import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 
@@ -71,7 +72,16 @@ public final class Constants {
         c.headingConstraint.set(3.4);
     });
 
+    /** Drive motor names, in Pedro's FL, FR, BL, BR order. */
+    public static final String[] DRIVE_MOTOR_NAMES = {"frontleft", "frontright", "backleft", "backright"};
+
     public static Follower create(HardwareMap hardwareMap) {
+        // Pedro never sets the run mode, and a motor keeps the mode its last OpMode left it in.
+        // Pedro drives with raw power, so force open-loop: in RUN_USING_ENCODER, power 0 makes
+        // the hub's velocity loop actively hold zero speed, which can buzz and draw current.
+        for (String name : DRIVE_MOTOR_NAMES) {
+            hardwareMap.get(DcMotor.class, name).setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+        }
         return new Follower(
                 new PinpointLocalizer(hardwareMap, localizerConfig),
                 new Mecanum(hardwareMap, drivetrainConfig),

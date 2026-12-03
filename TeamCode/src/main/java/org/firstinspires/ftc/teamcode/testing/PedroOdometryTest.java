@@ -5,8 +5,11 @@ import com.pedropathing.math.Pose;
 import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
+import com.qualcomm.robotcore.hardware.DcMotorEx;
+import com.qualcomm.robotcore.hardware.VoltageSensor;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
+import org.firstinspires.ftc.robotcore.external.navigation.CurrentUnit;
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 
 /**
@@ -25,6 +28,12 @@ public class PedroOdometryTest extends LinearOpMode {
         Follower follower = Constants.create(hardwareMap);
         GoBildaPinpointDriver pinpoint =
                 hardwareMap.get(GoBildaPinpointDriver.class, Constants.localizerConfig.name.get());
+
+        DcMotorEx[] driveMotors = new DcMotorEx[Constants.DRIVE_MOTOR_NAMES.length];
+        for (int i = 0; i < driveMotors.length; i++) {
+            driveMotors[i] = hardwareMap.get(DcMotorEx.class, Constants.DRIVE_MOTOR_NAMES[i]);
+        }
+        double minVoltage = Double.MAX_VALUE;
 
         waitForStart();
         follower.setPose(Pose.zero());
@@ -54,6 +63,15 @@ public class PedroOdometryTest extends LinearOpMode {
             telemetry.addData("Heading (deg)", "%.2f", Math.toDegrees(pose.heading()));
             telemetry.addData("X pod raw ticks", pinpoint.getEncoderX());
             telemetry.addData("Y pod raw ticks", pinpoint.getEncoderY());
+            // The idle follower commands 0 power, so every motor should read ~0 A here.
+            double voltage = batteryVoltage();
+            minVoltage = Math.min(minVoltage, voltage);
+            telemetry.addData("Battery (V)", "%.2f (lowest %.2f)", voltage, minVoltage);
+            for (int i = 0; i < driveMotors.length; i++) {
+                DcMotorEx motor = driveMotors[i];
+                telemetry.addData(Constants.DRIVE_MOTOR_NAMES[i], "power %.2f | %.2f A | %s",
+                        motor.getPower(), motor.getCurrent(CurrentUnit.AMPS), motor.getMode());
+            }
             telemetry.addLine("--- noise since reset (max - min) ---");
             telemetry.addData("X noise (in)", "%.3f", window.xRange());
             telemetry.addData("Y noise (in)", "%.3f", window.yRange());
@@ -63,6 +81,15 @@ public class PedroOdometryTest extends LinearOpMode {
             telemetry.update();
         }
         follower.stop();
+    }
+
+    private double batteryVoltage() {
+        double lowest = Double.MAX_VALUE;
+        for (VoltageSensor sensor : hardwareMap.voltageSensor) {
+            double v = sensor.getVoltage();
+            if (v > 0) lowest = Math.min(lowest, v);
+        }
+        return lowest == Double.MAX_VALUE ? 0.0 : lowest;
     }
 
     /** Tracks min/max of each reading since the last reset. */
