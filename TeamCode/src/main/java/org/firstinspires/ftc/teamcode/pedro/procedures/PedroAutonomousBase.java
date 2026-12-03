@@ -32,6 +32,8 @@ public abstract class PedroAutonomousBase extends LinearOpMode {
     /** Override to arm a single routine that has been checked on the field. */
     protected boolean armed() { return Constants.AUTONOMOUS_ARMED; }
 
+    protected boolean driveOnly() { return false; }
+
     @Override
     public final void runOpMode() {
         if (!armed()) {
@@ -47,12 +49,14 @@ public abstract class PedroAutonomousBase extends LinearOpMode {
         pinpoint = hardwareMap.get(GoBildaPinpointDriver.class, Constants.localizerConfig.name.get());
         follower.setPose(startPose());
         follower.update();
-        mechanisms = new AutoMechanisms(hardwareMap, alliance());
+        if (!driveOnly()) {
+            mechanisms = new AutoMechanisms(hardwareMap, alliance());
+        }
         try {
             runArmed();
         } finally {
             follower.stop();
-            mechanisms.stop();
+            if (mechanisms != null) mechanisms.stop();
             Scheduler.reset();
         }
     }
@@ -62,12 +66,16 @@ public abstract class PedroAutonomousBase extends LinearOpMode {
         // change its tick count. Only the Pinpoint is polled here so no drive motors are commanded.
         while (opModeInInit()) {
             pinpoint.update();
-            mechanisms.updateVision();
             telemetry.addLine("Place robot at the start pose, then press start.");
             telemetry.addData("Start pose", "(%.2f, %.2f, %.1f deg)",
                     startPose().x(), startPose().y(), Math.toDegrees(startPose().heading()));
             addPinpointTelemetry();
-            mechanisms.addTelemetry(telemetry);
+            if (mechanisms != null) {
+                mechanisms.updateVision();
+                mechanisms.addTelemetry(telemetry);
+            } else {
+                telemetry.addLine("Drive-only test");
+            }
             telemetry.update();
             idle();
         }
@@ -92,7 +100,6 @@ public abstract class PedroAutonomousBase extends LinearOpMode {
         while (opModeIsActive()) {
             follower.update();
             Scheduler.execute();
-            mechanisms.update(follower.pose());
             telemetry.addData("x", "%.2f", follower.pose().x());
             telemetry.addData("y", "%.2f", follower.pose().y());
             telemetry.addData("heading (deg)", "%.1f", Math.toDegrees(follower.pose().heading()));
@@ -102,7 +109,10 @@ public abstract class PedroAutonomousBase extends LinearOpMode {
             }
             // follower.update() already refreshed the Pinpoint, so these are current.
             addPinpointTelemetry();
-            mechanisms.addTelemetry(telemetry);
+            if (mechanisms != null) {
+                mechanisms.update(follower.pose());
+                mechanisms.addTelemetry(telemetry);
+            }
             telemetry.update();
         }
     }

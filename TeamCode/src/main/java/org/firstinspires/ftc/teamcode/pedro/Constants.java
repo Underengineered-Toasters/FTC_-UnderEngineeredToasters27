@@ -42,10 +42,10 @@ public final class Constants {
     // TODO: confirm signs on the robot (spin-in-place test in OdometryCalibrationDrive).
     public static PinpointConfig localizerConfig = new PinpointConfig(c -> {
         c.name.set("pinpoint");
-        c.xPodOffset.set(5.9);
-        c.yPodOffset.set(1.0);
+        c.xPodOffset.set(1.0);
+        c.yPodOffset.set(5.9);
         c.xPodDirection.set(GoBildaPinpointDriver.EncoderDirection.FORWARD);
-        c.yPodDirection.set(GoBildaPinpointDriver.EncoderDirection.FORWARD);
+        c.yPodDirection.set(GoBildaPinpointDriver.EncoderDirection.REVERSED);
         c.podType.set(GoBildaPinpointDriver.GoBildaOdometryPods.goBILDA_4_BAR_POD);
     });
 

@@ -1,8 +1,12 @@
 package org.firstinspires.ftc.teamcode.robot.teleops;
 
+import com.pedropathing.math.Pose;
+import com.pedropathing.revhub.localizers.PinpointLocalizer;
+import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 
+import org.firstinspires.ftc.teamcode.pedro.Constants;
 import org.firstinspires.ftc.teamcode.robot.subsystems.Robot;
 import org.firstinspires.ftc.vision.apriltag.AprilTagDetection;
 
@@ -31,6 +35,10 @@ public class BlueTeleOp extends LinearOpMode {
     public void runOpMode() {
 
         robot.init(hardwareMap);
+        String pinpointName = Constants.localizerConfig.name.get();
+        GoBildaPinpointDriver pinpoint = hardwareMap.tryGet(GoBildaPinpointDriver.class, pinpointName);
+        PinpointLocalizer odometry = pinpoint == null ? null
+                : new PinpointLocalizer(hardwareMap, Constants.localizerConfig);
 
         // Record initial static turret position
         final int initialTurretPos = robot.turretSystem.getCurrentPosition();
@@ -48,6 +56,10 @@ public class BlueTeleOp extends LinearOpMode {
             return;
         }
 
+        if (odometry != null) {
+            odometry.setPose(Pose.zero());
+        }
+
         while (opModeIsActive()) {
 
             List<AprilTagDetection> detections = robot.getAprilTagDetections();
@@ -58,7 +70,7 @@ public class BlueTeleOp extends LinearOpMode {
             // Apply chassis drive
             robot.drive(drive, turn);
 
-            // =========================================================================
+            // ===  b=================================================================
             // STATIC TURRET POSITION HOLD & MANUAL D-PAD OVERRIDE
             // =========================================================================
 
@@ -146,6 +158,20 @@ public class BlueTeleOp extends LinearOpMode {
             // =========================================================================
             // TELEMETRY
             // =========================================================================
+
+            if (odometry == null) {
+                telemetry.addData("Pinpoint", "Device '%s' is not configured", pinpointName);
+            } else {
+                odometry.update();
+                GoBildaPinpointDriver.DeviceStatus status = pinpoint.getDeviceStatus();
+                telemetry.addData("Pinpoint", status);
+                if (status == GoBildaPinpointDriver.DeviceStatus.READY) {
+                    Pose pose = odometry.state().pose();
+                    telemetry.addData("Odometry X (in)", "%.2f", pose.x());
+                    telemetry.addData("Odometry Y (in)", "%.2f", pose.y());
+                    telemetry.addData("Odometry heading (deg)", "%.1f", Math.toDegrees(pose.heading()));
+                }
+            }
 
             telemetry.addLine("------------------------------");
             telemetry.addData("Drive Left Power", "%.2f", robot.getLeftPower());
