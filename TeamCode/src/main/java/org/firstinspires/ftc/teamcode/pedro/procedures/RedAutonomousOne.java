@@ -27,12 +27,21 @@ public class RedAutonomousOne extends PedroAutonomousBase {
     private final Pose parkEnd = poses.of(7.742999070431882, 96.28483653201997, 0);
     private final Pose parkControl = poses.of(6.54271159874608, 60.252090992225, 0);
 
+    /** Bring-up mode: run only the first path and its shot. Set false to run the full routine. */
+    private static final boolean FIRST_PATH_ONLY = true;
+
+    @Override protected AutoAim.Alliance alliance() { return AutoAim.Alliance.RED; }
     @Override protected Pose startPose() { return start; }
     @Override protected Command autoRoutine() {
-        // Planner pauses are not included: no mechanism commands were supplied for those waits.
-        return sequential(follow(follower, startToHighTarget1()), follow(follower, highTarget1ToIntake1()),
-                follow(follower, intake1ToHighTarget2()), follow(follower, highTarget2ToIntake2()),
-                follow(follower, intake2ToHighTarget3()), follow(follower, park()));
+        // Bring-up: the first path and its shot only.
+        if (FIRST_PATH_ONLY) return sequential(follow(follower, startToHighTarget1()), shoot());
+        return sequential(
+                follow(follower, startToHighTarget1()), shoot(),
+                intaking(highTarget1ToIntake1()),
+                follow(follower, intake1ToHighTarget2()), shoot(),
+                intaking(highTarget2ToIntake2()),
+                follow(follower, intake2ToHighTarget3()), shoot(),
+                follow(follower, park()));
     }
     private Path startToHighTarget1() { return Paths.line(start, highTarget1).linear(start, highTarget1); }
     private Path highTarget1ToIntake1() { return Paths.curve(highTarget1, intake1Control, intake1).linear(highTarget1, intake1); }

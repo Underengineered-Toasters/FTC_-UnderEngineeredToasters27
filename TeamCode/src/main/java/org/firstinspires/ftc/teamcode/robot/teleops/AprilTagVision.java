@@ -65,6 +65,12 @@ public class AprilTagVision {
         return aprilTag.getDetections();
     }
 
+    /** Detections from a frame not returned before, or null when no new frame has been processed. */
+    public List<AprilTagDetection> getFreshDetections() {
+        if (aprilTag == null) return null;
+        return aprilTag.getFreshDetections();
+    }
+
     public AprilTagDetection findTagByName(String name) {
         for (AprilTagDetection detection : getDetections()) {
             if (name != null

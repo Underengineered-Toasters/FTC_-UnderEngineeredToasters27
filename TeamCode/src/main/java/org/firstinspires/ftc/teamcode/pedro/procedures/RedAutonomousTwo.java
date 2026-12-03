@@ -23,10 +23,20 @@ public class RedAutonomousTwo extends PedroAutonomousBase {
     private final Pose parkEnd = poses.of(11.0715, 96.2541, 180);
     private final Pose parkControl = poses.of(10.3131, 65.4271, 0);
 
+    /** Bring-up mode: run only the first path and its shot. Set false to run the full routine. */
+    private static final boolean FIRST_PATH_ONLY = true;
+
+    @Override protected AutoAim.Alliance alliance() { return AutoAim.Alliance.RED; }
     @Override protected Pose startPose() { return start; }
     @Override protected Command autoRoutine() {
-        return sequential(follow(follower, startToShoot()), follow(follower, shootToGarden()),
-                follow(follower, shootToPollen()), follow(follower, pollenToShoot()), follow(follower, park()));
+        // Bring-up: the first path and its shot only.
+        if (FIRST_PATH_ONLY) return sequential(follow(follower, startToShoot()), shoot());
+        return sequential(
+                follow(follower, startToShoot()), shoot(),
+                intaking(shootToGarden()),
+                intaking(shootToPollen()),
+                follow(follower, pollenToShoot()), shoot(),
+                follow(follower, park()));
     }
     private Path startToShoot() { return Paths.line(start, startToShootEnd).linear(start, startToShootEnd); }
     private Path shootToGarden() { return Paths.line(startToShootEnd, gardenEnd).linear(startToShootEnd, gardenEnd); }

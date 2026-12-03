@@ -24,10 +24,21 @@ public class BlueAutonomousTwo extends PedroAutonomousBase {
     private final Pose path5End = poses.of(129.591, 45.6753, 270);
     private final Pose path5Control = poses.of(124.7685, 95.7913, 0);
 
+    /** Bring-up mode: run only the first path and its shot. Set false to run the full routine. */
+    private static final boolean FIRST_PATH_ONLY = true;
+
+    @Override protected AutoAim.Alliance alliance() { return AutoAim.Alliance.BLUE; }
     @Override protected Pose startPose() { return start; }
     @Override protected Command autoRoutine() {
-        return sequential(follow(follower, path1()), follow(follower, path2()), follow(follower, path3()),
-                follow(follower, path4()), follow(follower, path5()));
+        // Bring-up: the first path and its shot only.
+        if (FIRST_PATH_ONLY) return sequential(shoot(), follow(follower, path1()));
+        return sequential(
+                shoot(),
+                follow(follower, path1()),
+                intaking(path2()),
+                intaking(path3()),
+                follow(follower, path4()), shoot(),
+                follow(follower, path5()));
     }
     private Path path1() { return Paths.curve(start, path1Control, path1End).linear(start, path1End); }
     private Path path2() { return Paths.curve(path1End, path2Control, path2End).linear(path1End, path2End); }
