@@ -140,14 +140,19 @@ public final class AutoMechanisms {
 
     /** True once feeding can begin, or once a confirmed TIPPED HIVE makes the shot pointless. */
     public boolean shotDecided() {
+        // Placeholder until the shooter is installed: skip the shot at once instead of
+        // waiting out READY_TIMEOUT_SECONDS at every shooting spot.
+        if (!canShoot()) return true;
         return hiveState == HiveTipDetector.State.TIPPED
                 || (shooterReady() && turretAimed() && hiveState == HiveTipDetector.State.UPRIGHT);
     }
 
     /** Called after shotDecided() or the timeout; decides whether to actually feed. */
     public boolean shouldFeed() {
-        if (shooter == null || intake == null) {
-            lastShot = "Skipped: shooter or intake missing";
+        if (!canShoot()) {
+            lastShot = shooter == null
+                    ? "Skipped: no shooter configured yet"
+                    : "Skipped: intake missing";
             return false;
         }
         if (hiveState == HiveTipDetector.State.TIPPED) {
@@ -192,6 +197,15 @@ public final class AutoMechanisms {
 
     // --- State ---
 
+    /**
+     * Shooting needs the "shooter" CRServo and the intake. Until the shooter is added to the
+     * robot configuration, every shot is skipped immediately and the routine just drives.
+     * Adding the device enables shooting with no code change.
+     */
+    public boolean canShoot() {
+        return shooter != null && intake != null;
+    }
+
     public boolean shooterReady() {
         if (shooter == null || targetRpm <= 0.0) return false;
         double measured = shooter.getPrimaryRPM();
@@ -217,7 +231,7 @@ public final class AutoMechanisms {
     }
 
     public void addTelemetry(Telemetry telemetry) {
-        telemetry.addData("Shooter", shooter == null ? "NOT FOUND" : String.format(
+        telemetry.addData("Shooter", shooter == null ? "NOT INSTALLED (shots skipped)" : String.format(
                 "target %.0f / measured %.0f RPM%s", targetRpm, shooter.getPrimaryRPM(),
                 shooterReady() ? " READY" : ""));
         telemetry.addData("Intake", intake == null ? "NOT FOUND"

@@ -121,7 +121,9 @@ public abstract class PedroAutonomousBase extends LinearOpMode {
                         sequential(
                                 instant(() -> mechanisms.setFeeding(true)),
                                 waitMs(AutoMechanisms.FEED_SECONDS * 1000.0)),
-                        Command.NOOP),
+                        // Not Command.NOOP: ivy 1.1.1's NOOP has no start/done actions and
+                        // throws a NullPointerException when Conditional starts it.
+                        instant(() -> { })),
                 instant(() -> mechanisms.endShot()));
     }
 
