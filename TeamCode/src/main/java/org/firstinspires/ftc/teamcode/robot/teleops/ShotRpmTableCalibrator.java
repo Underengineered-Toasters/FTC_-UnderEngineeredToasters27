@@ -55,6 +55,9 @@ public class ShotRpmTableCalibrator extends LinearOpMode {
     public static volatile double LOWER_TARGET_RPM = 1000.0;
     public static volatile double HIGHER_TARGET_RPM = 2900.0;
 
+    public static volatile double HYSTERESIS_LOW_RPM = 200.0;
+    public static volatile double HYSTERESIS_HIGH_RPM = 0.0;
+
     private final List<ShotEntry> table = new ArrayList<>();
 
     private boolean enabled = false;
@@ -92,17 +95,32 @@ public class ShotRpmTableCalibrator extends LinearOpMode {
             waitForStart();
             loopTimer.reset();
 
+            boolean loader_on_standby = true;
+
             while (opModeIsActive()) {
                 double dt = Math.max(loopTimer.seconds(), 1e-4);
                 loopTimer.reset();
 
                 updateControls();
 
+                boolean shoot = gamepad1.left_trigger_pressed;
+
                 double requestedRpm = enabled
                         ? (higherPresetSelected ? HIGHER_TARGET_RPM : LOWER_TARGET_RPM)
                         : 0.0;
                 double targetRpm = Double.isFinite(requestedRpm) ? Math.max(0.0, requestedRpm) : 0.0;
                 double measuredRpm = shooter.getPrimaryRPM();
+
+                if (shoot) {
+                    if (loader_on_standby) {
+                        loader_on_standby = measuredRpm < targetRpm-HYSTERESIS_HIGH_RPM;
+                    } else {
+                        loader_on_standby = measuredRpm < targetRpm-HYSTERESIS_LOW_RPM;
+                    }
+                } else {
+                    loader_on_standby = true;
+                }
+                intake.updateLoaderPower(shoot, loader_on_standby);
                 lastFeedforwardPower = Range.clip(
                         FF_TABLE.interpolatePower(targetRpm, 0.0), 0.0, 1.0);
 
