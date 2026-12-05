@@ -1,0 +1,44 @@
+package org.firstinspires.ftc.teamcode.robot.teleops;
+
+import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
+import org.firstinspires.ftc.teamcode.robot.subsystems.Robot;
+
+/** Shared two-controller competition mapping; only Red/Blue subclasses are selectable. */
+public abstract class CompetitionTeleOpBase extends LinearOpMode {
+    private static final double DEAD_BAND = .05, RPM_STEP = 100, HOLD_KP = .001, HOLD_MAX = .20;
+    private final Robot robot = new Robot();
+    private boolean ramp, auto, prevA, prevB, prevY, prevUp, prevDown;
+    private double targetRpm = 2800;
+    private int turretHold;
+    protected abstract String alliance();
+
+    @Override public final void runOpMode() {
+        robot.init(hardwareMap); turretHold = robot.turretSystem.getCurrentPosition();
+        telemetry.addLine(alliance() + " competition controls ready"); telemetry.update(); waitForStart();
+        while (opModeIsActive()) {
+            robot.drive(dead(-gamepad1.left_stick_y), dead(gamepad1.left_stick_x), dead(-gamepad1.right_stick_x));
+            if (gamepad1.left_trigger > DEAD_BAND && gamepad1.right_trigger <= DEAD_BAND) robot.intakeSystem.intakeOut();
+            else if (gamepad1.right_trigger > DEAD_BAND && gamepad1.left_trigger <= DEAD_BAND) robot.intakeSystem.intakeIn();
+            else robot.intakeSystem.stopIntake();
+            if (gamepad1.a && !prevA) { ramp = !ramp; robot.setFlowerRampDeployed(ramp); } prevA = gamepad1.a;
+            if (gamepad1.b && !prevB) robot.setPose(0, 0, 0); prevB = gamepad1.b;
+            if (gamepad2.dpad_up && !prevUp) targetRpm += RPM_STEP;
+            if (gamepad2.dpad_down && !prevDown) targetRpm = Math.max(0, targetRpm - RPM_STEP);
+            prevUp = gamepad2.dpad_up; prevDown = gamepad2.dpad_down;
+            if (gamepad2.y && !prevY) { auto = !auto; turretHold = robot.turretSystem.getCurrentPosition(); } prevY = gamepad2.y;
+            if (gamepad2.dpad_left) { robot.turretSystem.rotateLeft(); turretHold = robot.turretSystem.getCurrentPosition(); }
+            else if (gamepad2.dpad_right) { robot.turretSystem.rotateRight(); turretHold = robot.turretSystem.getCurrentPosition(); }
+            else if (auto) holdTurret(); else robot.turretSystem.stopTurret();
+            if (robot.shooter != null && (gamepad2.a || auto)) { robot.shooter.setTargetRPM(targetRpm); robot.shooter.update(); }
+            else if (robot.shooter != null) robot.shooter.stop();
+            robot.update();
+            telemetry.addData("Flower ramp G1 A", ramp ? "DEPLOYED" : "RETRACTED");
+            telemetry.addData("Odom reset G1 B", "X %.1f Y %.1f", robot.getFieldX(), robot.getFieldY());
+            telemetry.addData("Shooter G2 A / D-pad", "%.0f RPM", targetRpm);
+            telemetry.addData("Automatic G2 Y", auto ? "ON" : "OFF"); telemetry.update();
+        }
+        robot.drive(0, 0, 0); robot.intakeSystem.stopIntake(); if (robot.shooter != null) robot.shooter.stop(); robot.turretSystem.stopTurret(); robot.close();
+    }
+    private void holdTurret() { int error = turretHold - robot.turretSystem.getCurrentPosition(); robot.turretSystem.setPower(Math.abs(error) < 8 ? 0 : Math.max(-HOLD_MAX, Math.min(HOLD_MAX, error * HOLD_KP))); }
+    private static double dead(double value) { return Math.abs(value) < DEAD_BAND ? 0 : value; }
+}
