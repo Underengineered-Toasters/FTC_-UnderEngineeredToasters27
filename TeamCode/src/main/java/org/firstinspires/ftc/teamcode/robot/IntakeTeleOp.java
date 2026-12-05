@@ -1,11 +1,13 @@
 package org.firstinspires.ftc.teamcode.robot;
 
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 
 import org.firstinspires.ftc.teamcode.robot.subsystems.intake;
 
 @TeleOp(name = "Intake TeleOp", group = "TeleOp")
+@Disabled
 public class IntakeTeleOp extends LinearOpMode {
 
     private intake intakeSystem = new intake();

@@ -53,10 +53,16 @@ public class shooter1 {
     }
 
     public void spinForwardMaxSpeed() {
+        setForwardPower(POWER_MAX);
+    }
+
+    /** Runs the flywheel at requested open-loop power from 0 to 1. */
+    public void setForwardPower(double power) {
+        power = Math.max(0.0, Math.min(1.0, power));
         if (sparkMiniFlywheel != null) {
-            sparkMiniFlywheel.setPower(POWER_MAX); // 100% Full Speed on SPARK Mini
+            sparkMiniFlywheel.setPower(power);
         } else if (motorFlywheel != null) {
-            motorFlywheel.setPower(POWER_MAX);
+            motorFlywheel.setPower(power);
         }
     }
 
