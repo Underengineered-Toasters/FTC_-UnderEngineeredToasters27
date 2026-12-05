@@ -10,7 +10,7 @@ import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.robotcore.external.hardware.camera.WebcamName;
 import org.firstinspires.ftc.teamcode.robot.subsystems.DualShooterSubsystem;
 import org.firstinspires.ftc.teamcode.robot.subsystems.Intake;
-import org.firstinspires.ftc.teamcode.robot.subsystems.turret;
+import org.firstinspires.ftc.teamcode.robot.subsystems.Turret;
 import org.firstinspires.ftc.teamcode.robot.teleops.AprilTagTargets;
 import org.firstinspires.ftc.teamcode.robot.teleops.AprilTagVision;
 import org.firstinspires.ftc.teamcode.robot.teleops.HiveTipDetector;
@@ -62,7 +62,7 @@ public final class AutoMechanisms {
     private final AutoAim.Alliance alliance;
     private final DualShooterSubsystem shooter;
     private final Intake intake;          // null until "intake" is configured
-    private final turret turretMotor;     // null until "turret" is configured
+    private final Turret turretMotor;     // null until "turret" is configured
     private final AprilTagVision vision;  // null until the webcam is configured
     private final HiveTipDetector tipDetector = new HiveTipDetector();
 
@@ -88,7 +88,7 @@ public final class AutoMechanisms {
         }
 
         if (hardwareMap.tryGet(DcMotor.class, TURRET_NAME) != null) {
-            turretMotor = new turret();
+            turretMotor = new Turret();
             // Resets the turret encoder: the turret must be at its zero position at init.
             turretMotor.init(hardwareMap);
         } else {

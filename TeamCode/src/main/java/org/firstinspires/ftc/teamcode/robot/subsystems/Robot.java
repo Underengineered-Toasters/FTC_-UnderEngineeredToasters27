@@ -22,23 +22,18 @@ public class Robot {
     public DualShooterSubsystem shooter;
 
     // 360-Degree Turret Motor & Limit Switch
-    public turret turretSystem = new turret(); // Motor ("turret") & Limit Switch ("mag")
+    public Turret turretSystem = new Turret(); // Motor ("turret") & Limit Switch ("mag")
 
     // Flower ramp servo ("flowerRamp"). "matchLoader" remains a fallback configuration name.
     public Servo flowerRampServo;
-    public Servo matchLoaderServo;
-    public TouchSensor matchLoaderTouch;
-
+    public TouchSensor flowerTouchSensor;
+    // Arm Going back to initial position
     public static final double FLOWER_RAMP_RETRACTED = 0.00;
+    // Arm needs to be go down to pick the ball from the flower
     public static final double FLOWER_RAMP_DEPLOYED = 0.61;
-    public static final double MATCH_LOADER_UP = FLOWER_RAMP_RETRACTED;
     public static final double MATCH_LOADER_DOWN_110 = FLOWER_RAMP_DEPLOYED;
 
     public AprilTagVision vision = new AprilTagVision();
-
-    // 2 Odometry pods (dead wheels plugged into the frontleft / frontright motor encoder ports)
-    public DcMotor parallelEncoder;     // forward pod: parallel to the drive direction (forward/backward)
-    public DcMotor perpendicularEncoder;// strafe pod: perpendicular to the drive direction (side-to-side)
 
     // Mecanum drivetrain (names/directions mirror MecanumDriveTest.java)
     private DcMotor frontLeftDrive;
@@ -114,22 +109,20 @@ public class Robot {
         try {
             flowerRampServo = hardwareMap.tryGet(Servo.class, "flowerRamp");
             if (flowerRampServo == null) flowerRampServo = hardwareMap.tryGet(Servo.class, "matchLoader");
-            matchLoaderServo = flowerRampServo;
             if (flowerRampServo != null) {
                 flowerRampServo.setPosition(FLOWER_RAMP_RETRACTED);
             }
         } catch (Exception e) {
             flowerRampServo = null;
-            matchLoaderServo = null;
         }
 
         try {
-            matchLoaderTouch = hardwareMap.tryGet(TouchSensor.class, "matchLoaderTouch");
-            if (matchLoaderTouch == null) {
-                matchLoaderTouch = hardwareMap.tryGet(TouchSensor.class, "touch");
+            flowerTouchSensor = hardwareMap.tryGet(TouchSensor.class, "matchLoaderTouch");
+            if (flowerTouchSensor == null) {
+                flowerTouchSensor = hardwareMap.tryGet(TouchSensor.class, "touch");
             }
         } catch (Exception e) {
-            matchLoaderTouch = null;
+            flowerTouchSensor = null;
         }
     }
 
@@ -172,49 +165,6 @@ public class Robot {
             imu = null;
         }
 
-        // These existing encoder ports are also used as the two odometry inputs.
-        parallelEncoder = hardwareMap.get(DcMotor.class, "frontleft");
-        perpendicularEncoder = hardwareMap.get(DcMotor.class, "frontright");
-        resetOdomEncoders();
-    }
-
-    public void resetOdomEncoders() {
-        if (parallelEncoder != null) {
-            parallelEncoder.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
-            parallelEncoder.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
-        }
-        if (perpendicularEncoder != null) {
-            perpendicularEncoder.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
-            perpendicularEncoder.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
-        }
-    }
-
-    public int getParallelEncoderTicks() {
-        return parallelEncoder != null ? parallelEncoder.getCurrentPosition() : 0;
-    }
-
-    public int getPerpendicularEncoderTicks() {
-        return perpendicularEncoder != null ? perpendicularEncoder.getCurrentPosition() : 0;
-    }
-
-    /** Y odometry data: forward/backward pod ticks ("frontleft"). */
-    public int getYOdometerTicks() {
-        return getParallelEncoderTicks();
-    }
-
-    /** X odometry data: sideways/strafe pod ticks ("frontright"). */
-    public int getXOdometerTicks() {
-        return getPerpendicularEncoderTicks();
-    }
-
-    /** Forward pod ticks (the pod that measures forward/backward motion). */
-    public int getForwardPodTicks() {
-        return getParallelEncoderTicks();
-    }
-
-    /** Strafe pod ticks (the pod that measures side-to-side motion). */
-    public int getStrafePodTicks() {
-        return getPerpendicularEncoderTicks();
     }
 
     /** True while the forward (Y) odometry pod is reporting movement. */
@@ -289,44 +239,6 @@ public class Robot {
             headingOffsetRadians = normalizeRadians(headingRadians);
         }
 
-        previousForwardTicks = getForwardPodTicks();
-        previousStrafeTicks = getStrafePodTicks();
-    }
-
-    /**
-     * Reads the odometry pods and integrates the movement into the tracked field position.
-     * Call once per loop so field X/Y and the distance traveled stay current.
-     */
-    public void updateOdometry() {
-        int forwardTicks = getForwardPodTicks();
-        int strafeTicks = getStrafePodTicks();
-
-        double deltaForward = FORWARD_TICKS_TO_INCHES * (forwardTicks - previousForwardTicks);
-        double deltaStrafe = STRAFE_TICKS_TO_INCHES * (strafeTicks - previousStrafeTicks);
-        previousForwardTicks = forwardTicks;
-        previousStrafeTicks = strafeTicks;
-
-        // Update the "in motion" indicators used by the Driver Station telemetry.
-        long now = System.currentTimeMillis();
-        if (Math.abs(deltaForward) > ODOM_MOTION_THRESHOLD_INCHES) {
-            lastForwardMoveMs = now;
-        }
-        if (Math.abs(deltaStrafe) > ODOM_MOTION_THRESHOLD_INCHES) {
-            lastStrafeMoveMs = now;
-        }
-        forwardPodMoving = (now - lastForwardMoveMs) < ODOM_MOTION_TIMEOUT_MS;
-        strafePodMoving = (now - lastStrafeMoveMs) < ODOM_MOTION_TIMEOUT_MS;
-
-        // Rotate the robot-frame deltas (forward, strafe) into the field frame. This mirrors the
-        // math inside Pedro's TwoWheelLocalizer so the numbers agree with Pedro's pose.
-        double heading = getHeadingRadians();
-        double cos = Math.cos(heading);
-        double sin = Math.sin(heading);
-
-        fieldX += deltaForward * cos - deltaStrafe * sin;
-        fieldY += deltaForward * sin + deltaStrafe * cos;
-
-        distanceTraveled += Math.hypot(deltaForward, deltaStrafe);
     }
 
     private static double normalizeRadians(double radians) {
@@ -387,7 +299,7 @@ public class Robot {
     }
 
     public boolean isMatchLoaderTouchPressed() {
-        return matchLoaderTouch != null && matchLoaderTouch.isPressed();
+        return flowerTouchSensor != null && flowerTouchSensor.isPressed();
     }
 
     public double getMatchLoaderPosition() {

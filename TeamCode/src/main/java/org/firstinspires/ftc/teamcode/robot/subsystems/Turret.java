@@ -9,7 +9,7 @@ import com.qualcomm.robotcore.hardware.TouchSensor;
  * Rotates the shooter mechanism left and right using D-Pad controls.
  * Tracks position via encoder ticks and supports rotateTo(deg).
  */
-public class turret {
+public class Turret {
 
     private DcMotor turretMotor;
     private TouchSensor limitSwitch;
