@@ -250,8 +250,6 @@ public class RobotIncrementalShooterTeleOp extends LinearOpMode {
                 shooter.update();
             } else {
                 finalShooterPower = shooting ? targetRPM / fullPowerRPM : 0.0;
-                robot.shooter1System.setReversePower(finalShooterPower);
-                robot.shooter2System.setReversePower(finalShooterPower);
             }
 
             robot.intakeSystem.setTransferRunning(shooting);
@@ -319,8 +317,7 @@ public class RobotIncrementalShooterTeleOp extends LinearOpMode {
                         shooter.getMasterPower(), shooter.getFollowerPower());
             } else {
                 telemetry.addData("Shooter Target (open loop)", "%.2f RPM", targetRPM);
-                telemetry.addData("Shooter Power", "1: %.2f | 2: %.2f",
-                        robot.shooter1System.getCurrentPower(), robot.shooter2System.getCurrentPower());
+                telemetry.addData("Shooter Power", "%.2f", robot.shooter.getMasterPower());
             }
 
             telemetry.addLine("------------------------------");
@@ -357,8 +354,7 @@ public class RobotIncrementalShooterTeleOp extends LinearOpMode {
         if (shooter != null) {
             shooter.stop();
         } else {
-            robot.shooter1System.spinDown();
-            robot.shooter2System.spinDown();
+            robot.shooter.stop();
         }
     }
 }

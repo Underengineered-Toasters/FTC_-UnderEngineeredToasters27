@@ -1,10 +1,17 @@
 package org.firstinspires.ftc.teamcode.robot.subsystems;
 
+import com.acmerobotics.dashboard.FtcDashboard;
 import com.acmerobotics.dashboard.config.Config;
+import com.acmerobotics.dashboard.telemetry.MultipleTelemetry;
 import com.qualcomm.robotcore.hardware.CRServo;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.util.ElapsedTime;
+import com.qualcomm.robotcore.util.Range;
 
+import org.firstinspires.ftc.teamcode.robot.teleops.ShotRpmTableCalibrator;
+
+import java.util.List;
+import java.util.Locale;
 import java.util.function.DoubleSupplier;
 
 /**
@@ -16,11 +23,16 @@ public final class DualShooterSubsystem {
     public static volatile double ENCODER_TICKS_PER_REV = ShooterEncoder.DEFAULT_TICKS_PER_REV;
 
     // Experiment 2 PID feedback gains (tunable live in FTC Dashboard)
-    public static double kP = 0.00005;
-    public static double kI = 0.000003;
-    public static double kD = 0.00002;
+    public static double kP = 0.0002;
+    public static double kI = 0.0;
+    public static double kD = 0.0;
     public static double INTEGRAL_LIMIT = 500.0;
 
+    public static volatile double MAX_I_ACCUM = 2000.0;
+
+    private double lastFeedforwardPower = 0.0;
+
+    private ElapsedTime loopTimer = new ElapsedTime();
     // Experiment 1 table: sorted ascending by wheel RPM -> { wheelRPM, motorPower }
     public static double[][] FEED_FORWARD_TABLE = {
             { 1500.0, 0.30 },
@@ -28,7 +40,10 @@ public final class DualShooterSubsystem {
             { 2800.0, 0.58 },
             { 3450.0, 0.72 }
     };
-
+    private static final RpmPowerLookupTable FF_TABLE = new RpmPowerLookupTable(List.of(
+            new RpmPowerLookupTable.Entry(0, 0.0),
+            new RpmPowerLookupTable.Entry(2800, 0.594),
+            new RpmPowerLookupTable.Entry(3000, 0.631)));
     // Experiment 3 table: sorted ascending by distance -> { distance, winningTargetRPM }
     public static double[][] DISTANCE_RPM_TABLE = {
             { 24.0, 2200.0 },
@@ -136,7 +151,11 @@ public final class DualShooterSubsystem {
     public double getTargetRPM() {
         return targetRPM;
     }
-
+    public void updateV2(){
+        double power = PowerCalc(loopTimer, targetRPM);
+        loopTimer.reset();
+        setOpenLoopPower(power);
+    }
     /** Runs one closed-loop control step using FEED_FORWARD_TABLE + PID. */
     public void update() {
         double now = timer.seconds();
@@ -218,4 +237,53 @@ public final class DualShooterSubsystem {
     private static double clamp01(double value) {
         return Double.isFinite(value) ? Math.max(0.0, Math.min(1.0, value)) : 0.0;
     }
+    public double CalculateTargetRpmFromDist(double dist){
+        //target rpm
+        return 0.68381*dist*dist-47.89031*dist+4076.28634;
+        //measured RPM average
+        //return 0.390709*dist*dist-27.19924*dist+3605.15792;
+    }
+
+    private double lastMeasuredRpm = Double.NaN;
+    private double PowerCalc(ElapsedTime loopTimer, double targetRpm){
+        double dt = Math.max(loopTimer.seconds(), 1e-4);
+        loopTimer.reset();
+
+        double measuredRpm = getPrimaryRPM();
+        lastFeedforwardPower = Range.clip(
+                FF_TABLE.interpolatePower(targetRpm, 0.0), 0.0, 1.0);
+
+        double commandPower = 0.0;
+        if (Double.isFinite(measuredRpm)) {
+            double error = targetRpm - measuredRpm;
+            double requestedLimit = MAX_I_ACCUM;
+            double integralLimit = Double.isFinite(requestedLimit)
+                    ? Math.max(0.0, requestedLimit)
+                    : 0.0;
+            integralSum = Range.clip(
+                    integralSum + error * dt,
+                    -integralLimit,
+                    integralLimit
+            );
+            // Use measured speed so a target change does not create a derivative spike.
+            double derivative = Double.isFinite(lastMeasuredRpm)
+                    ? (lastMeasuredRpm - measuredRpm) / dt
+                    : 0.0;
+            lastMeasuredRpm = measuredRpm;
+
+            double rawPower = lastFeedforwardPower
+                    + (kP * error)
+                    + (kI * integralSum)
+                    + (kD * derivative);
+            commandPower = Range.clip(rawPower, 0.0, 1.0);
+        } else {
+            integralSum = 0.0;
+            lastMeasuredRpm = Double.NaN;
+            commandPower = lastFeedforwardPower;
+        }
+
+        return commandPower;
+    }
+
 }
+

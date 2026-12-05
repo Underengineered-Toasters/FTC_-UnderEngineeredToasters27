@@ -18,9 +18,8 @@ public class Robot {
     public Intake intakeSystem = new Intake();
 
     // Dual shooter motor subsystems
-    public shooter1 shooter1System = new shooter1(); // Motor Port 2 / Servo Port ("shooter1")
-    public shooter2 shooter2System = new shooter2(); // Motor Port 3 / Servo Port ("shooter2")
-    public Shooter shooter = new Shooter(); // Unified shooter wrapper
+
+    public DualShooterSubsystem shooter;
 
     // 360-Degree Turret Motor & Limit Switch
     public turret turretSystem = new turret(); // Motor ("turret") & Limit Switch ("mag")
@@ -85,6 +84,9 @@ public class Robot {
     private long lastForwardMoveMs = 0;
     private long lastStrafeMoveMs = 0;
 
+    public Robot() {
+    }
+
     public void init(HardwareMap hardwareMap) {
         initDriveAndOdometry(hardwareMap);
 
@@ -93,10 +95,8 @@ public class Robot {
         // Optional mechanisms (intake / shooters / turret). Each is initialized only if its
         // hardware exists in the current robot configuration. Wrapped individually so a missing
         // device never stops the drivetrain + odometry OpModes from starting.
+        shooter = DualShooterSubsystem.tryCreateServoShooter(hardwareMap);
         try { intakeSystem.init(hardwareMap); }  catch (Exception e) { }
-        try { shooter1System.init(hardwareMap); } catch (Exception e) { }
-        try { shooter2System.init(hardwareMap); } catch (Exception e) { }
-        try { shooter.init(hardwareMap); }       catch (Exception e) { }
         try { turretSystem.init(hardwareMap); }  catch (Exception e) { }
 
         try {

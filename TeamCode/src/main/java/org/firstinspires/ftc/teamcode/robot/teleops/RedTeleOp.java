@@ -122,12 +122,10 @@ public class RedTeleOp extends LinearOpMode {
 
             // RIGHT TRIGGER: Binds both Shooter (at 50% half speed) AND Intake together!
             if (shooterTrigger > 0.05) {
-                robot.shooter1System.spinForwardMaxSpeed(); // 50% power
-                robot.shooter2System.spinForwardMaxSpeed(); // 50% power
+                robot.shooter.updateV2();
                 robot.intakeSystem.intakeIn();              // Intake active
             } else {
-                robot.shooter1System.spinDown();
-                robot.shooter2System.spinDown();
+                robot.shooter.stop();
 
                 // INTAKE CONTROL (Left Trigger / Button X / or separate manual)
                 if (buttonX) {
@@ -157,7 +155,7 @@ public class RedTeleOp extends LinearOpMode {
 
             telemetry.addLine("------------------------------");
             telemetry.addData("Intake Power", "%.2f", robot.intakeSystem.getPower());
-            telemetry.addData("Shooter Power (50%)", "S1: %.2f | S2: %.2f", robot.shooter1System.getCurrentPower(), robot.shooter2System.getCurrentPower());
+            telemetry.addData("Shooter Power (50%)", "%.2f", robot.shooter.getMasterPower());
 
             telemetry.addLine("------------------------------");
             telemetry.addData("Match Loader Servo (A)", matchLoaderDown ? "DOWN (110°)" : "UP (Rest)");
@@ -167,8 +165,7 @@ public class RedTeleOp extends LinearOpMode {
         }
 
         robot.intakeSystem.stopIntake();
-        robot.shooter1System.spinDown();
-        robot.shooter2System.spinDown();
+        robot.shooter.stop();
         robot.turretSystem.stopTurret();
         robot.close();
     }
