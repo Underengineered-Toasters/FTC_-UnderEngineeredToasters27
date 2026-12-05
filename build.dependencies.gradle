@@ -16,7 +16,7 @@ dependencies {
     implementation 'androidx.appcompat:appcompat:1.2.0'
     implementation 'com.pedropathing.ivy:pedro:1.1.1'
     implementation 'com.pedropathing:revhub:3.0.2'
-    // disabling pedro because it causes the ftc dashboard not to update
-    //implementation 'com.pedropathing:tuning:1.0.0'
+    // Required by pedro/Tuning.java and the Mecanum, Pinpoint, Foresight, and Tests procedures.
+    implementation 'com.pedropathing:tuning:1.0.3'
 }
 
