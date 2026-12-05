@@ -12,6 +12,7 @@ import com.qualcomm.robotcore.util.RobotLog;
 import org.firstinspires.ftc.teamcode.robot.subsystems.DualShooterSubsystem;
 import org.firstinspires.ftc.teamcode.robot.subsystems.Intake;
 import org.firstinspires.ftc.teamcode.robot.subsystems.RpmPowerLookupTable;
+import org.firstinspires.ftc.teamcode.robot.subsystems.ShooterSubsystem;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -74,7 +75,7 @@ public class ShotRpmTableCalibrator extends LinearOpMode {
     public void runOpMode() {
         telemetry = new MultipleTelemetry(telemetry, FtcDashboard.getInstance().getTelemetry());
 
-        DualShooterSubsystem shooter = DualShooterSubsystem.tryCreateServoShooter(hardwareMap);
+        ShooterSubsystem shooter = ShooterSubsystem.tryCreateServoShooter(hardwareMap);
         if (shooter == null) {
             telemetry.addLine("No shooter found. Check hardwareMap for CRServo 'shooter'.");
             telemetry.update();
