@@ -1,6 +1,7 @@
-package org.firstinspires.ftc.teamcode.robot;
+package org.firstinspires.ftc.teamcode.robot.subsystems;
 
 import com.acmerobotics.dashboard.config.Config;
+import com.qualcomm.robotcore.hardware.CRServo;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
@@ -8,13 +9,13 @@ import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
 @Config
-public class DualShooterSubsystem {
+public class EncoderDualShooterSubsystem {
     private final DcMotorEx masterMotor;
     private final DcMotorEx followerMotor;
     private final ElapsedTime timer;
 
     // --- goBILDA 5203 (1:1 6000 RPM bare motor) ---
-    public static final double TICKS_PER_REV = 28.0;
+    public static final double TICKS_PER_REV = ShooterEncoder.DEFAULT_TICKS_PER_REV;
     public static final double MAX_MOTOR_RPM = 6000.0;
 
     // --- PULLEY / BELT RATIO ---
@@ -23,17 +24,69 @@ public class DualShooterSubsystem {
     public static double GEAR_RATIO_WHEEL_OVER_MOTOR = 1.0;
 
     // PLACEHOLDER PIDF gains: tune on the robot with the flywheel unloaded first.
-    public static double kF = 1.0 / ((MAX_MOTOR_RPM / 60.0) * TICKS_PER_REV);
-    public static double kP = 0.00005;
+    public static double kF = 0.0 / ((MAX_MOTOR_RPM / 60.0) * TICKS_PER_REV);
+    public static double kP = 0.0;
     public static double kI = 0.0;
     public static double kD = 0.0;
+    public static double kfScale = 1.0;
 
     private double targetWheelRPM = 0.0;
     private double lastError = 0.0;
     private double integralSum = 0.0;
     private double lastTime = 0.0;
 
-    public DualShooterSubsystem(HardwareMap hardwareMap, String motor1Name, String motor2Name) {
+    // These values are coming from the Open Loop Power test
+    // Sorted ascending by wheel RPM: { wheelRPM, motorPower }
+    private static final double[][] FEED_FORWARD_TABLE = {
+            { 2200.0, 0.50 },
+            { 2800.0, 0.65 },
+            { 3400.0, 0.80 }
+    };
+
+    public void setTuningGains(double p, double i, double d, double ffScale) {
+        kP = p;
+        kI = i;
+        kD = d;
+        kfScale = ffScale;
+    }
+
+    public static EncoderDualShooterSubsystem tryCreate(HardwareMap hardwareMap, boolean reverse) {
+        if (describeMissingHardware(hardwareMap) != null) {
+            return null;
+        }
+        String masterName = hardwareMap.tryGet(DcMotorEx.class, "shooter1") != null
+                ? "shooter1" : "shooter";
+        return new EncoderDualShooterSubsystem(hardwareMap, masterName, "shooter2", reverse);
+    }
+
+    /**
+     * Explains why {@link #tryCreate} would return null for this configuration.
+     * @return null if both shooter motors are configured correctly, otherwise the reason.
+     */
+    public static String describeMissingHardware(HardwareMap hardwareMap) {
+        for (String name : new String[] { "shooter1", "shooter", "shooter2" }) {
+            if (hardwareMap.tryGet(CRServo.class, name) != null) {
+                return "'" + name + "' is configured as a CRServo; configure it as a DC motor";
+            }
+        }
+        if (hardwareMap.tryGet(DcMotorEx.class, "shooter1") == null
+                && hardwareMap.tryGet(DcMotorEx.class, "shooter") == null) {
+            return "No DC motor named 'shooter1' (or 'shooter'). Configured motors: "
+                    + hardwareMap.getAllNames(DcMotor.class);
+        }
+        if (hardwareMap.tryGet(DcMotorEx.class, "shooter2") == null) {
+            return "No DC motor named 'shooter2'. Configured motors: "
+                    + hardwareMap.getAllNames(DcMotor.class);
+        }
+        return null;
+    }
+
+    public EncoderDualShooterSubsystem(HardwareMap hardwareMap, String motor1Name, String motor2Name) {
+        this(hardwareMap, motor1Name, motor2Name, false);
+    }
+
+    public EncoderDualShooterSubsystem(HardwareMap hardwareMap, String motor1Name, String motor2Name,
+                                boolean reverse) {
         masterMotor = hardwareMap.get(DcMotorEx.class, motor1Name);
         followerMotor = hardwareMap.get(DcMotorEx.class, motor2Name);
 
@@ -46,12 +99,16 @@ public class DualShooterSubsystem {
         masterMotor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
         followerMotor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
 
-        // BOTH MOTORS SHARE A BELT: THEY MUST SPIN IN THE SAME DIRECTION!
-        masterMotor.setDirection(DcMotorSimple.Direction.FORWARD);
-        followerMotor.setDirection(DcMotorSimple.Direction.FORWARD);
-        // Note: If the ball shoots backwards into the robot, change BOTH to REVERSE.
-
+        setReverse(reverse);
         timer = new ElapsedTime();
+    }
+
+    public void setReverse(boolean reverse) {
+        // The belted motors face opposite ways. Reverse both directions together.
+        DcMotorSimple.Direction masterDirection = reverse
+                ? DcMotorSimple.Direction.REVERSE : DcMotorSimple.Direction.FORWARD;
+        masterMotor.setDirection(masterDirection);
+        followerMotor.setDirection(masterDirection.inverted());
     }
 
     /**
@@ -92,8 +149,7 @@ public class DualShooterSubsystem {
         integralSum += error * dt;
         integralSum = Math.max(-500.0, Math.min(500.0, integralSum));
         double derivative = (error - lastError) / dt;
-
-        double feedforward = targetMotorTicksPerSec * kF;
+        double feedforward = targetMotorTicksPerSec * kF * kfScale;
         double pidOutput = (kP * error) + (kI * integralSum) + (kD * derivative);
         double motorPower = Math.max(0.0, Math.min(1.0, feedforward + pidOutput));
 
@@ -111,13 +167,22 @@ public class DualShooterSubsystem {
         lastTime = currentTime;
     }
 
-    public void stop() {
+    /**
+     * Drives both belted motors at the same raw power, bypassing the PIDF loop.
+     * Clears any closed-loop target; do not call {@link #update()} while using this.
+     */
+    public void setOpenLoopPower(double power) {
+        double clamped = Double.isFinite(power) ? Math.max(-1.0, Math.min(1.0, power)) : 0.0;
         targetWheelRPM = 0.0;
-        masterMotor.setPower(0.0);
-        followerMotor.setPower(0.0);
         integralSum = 0.0;
         lastError = 0.0;
         lastTime = timer.seconds();
+        masterMotor.setPower(clamped);
+        followerMotor.setPower(clamped);
+    }
+
+    public void stop() {
+        setOpenLoopPower(0.0);
     }
 
     public double getMasterWheelRPM() {
@@ -155,5 +220,25 @@ public class DualShooterSubsystem {
                 && toleranceRPM >= 0.0
                 && Math.abs(getMasterWheelRPM() - targetWheelRPM) <= toleranceRPM
                 && Math.abs(getFollowerWheelRPM() - targetWheelRPM) <= toleranceRPM;
+    }
+
+    private double lookupFeedForwardPower(double wheelRpm) {
+        if (wheelRpm <= 0.0) return 0.0;
+        double[][] table = FEED_FORWARD_TABLE;
+        if (table == null || table.length == 0) return 0.0;
+        if (table.length == 1 || wheelRpm <= table[0][0]) return table[0][1] * kfScale;
+        if (wheelRpm >= table[table.length - 1][0]) return table[table.length - 1][1] * kfScale;
+
+        for (int i = 1; i < table.length; i++) {
+            if (table[i][0] >= wheelRpm) {
+                double x0 = table[i - 1][0];
+                double x1 = table[i][0];
+                double y0 = table[i - 1][1];
+                double y1 = table[i][1];
+                double t = (wheelRpm - x0) / (x1 - x0);
+                return (y0 + t * (y1 - y0)) * kfScale;
+            }
+        }
+        return table[table.length - 1][1] * kfScale;
     }
 }

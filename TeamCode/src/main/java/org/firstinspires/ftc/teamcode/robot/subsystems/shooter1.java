@@ -3,12 +3,12 @@ package org.firstinspires.ftc.teamcode.robot.subsystems;
 import com.qualcomm.robotcore.hardware.CRServo;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
+import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 
 /**
  * Controller for Primary Flywheel Motor ("shooter1").
- * Supports REV SPARK Mini Motor Controllers plugged into Servo Ports (CRServo)
- * as well as standard Control Hub Motor Ports (DcMotorEx).
+ * Power reduced by half (POWER_MAX = 0.50).
  */
 public class shooter1 {
 
@@ -16,7 +16,7 @@ public class shooter1 {
     private CRServo sparkMiniFlywheel;
 
     public static final double POWER_OFF = 0.0;
-    public static final double POWER_MAX = 1.00;
+    public static final double POWER_MAX = 0.50; // Reduced by half (50% power)
 
     public void init(HardwareMap hardwareMap) {
         // First try initializing as CRServo (REV SPARK Mini plugged into Servo Port)
@@ -53,24 +53,23 @@ public class shooter1 {
     }
 
     public void spinForwardMaxSpeed() {
-        setForwardPower(POWER_MAX);
-    }
-
-    /** Runs the flywheel at requested open-loop power from 0 to 1. */
-    public void setForwardPower(double power) {
-        power = Math.max(0.0, Math.min(1.0, power));
         if (sparkMiniFlywheel != null) {
-            sparkMiniFlywheel.setPower(power);
+            sparkMiniFlywheel.setPower(POWER_MAX); // 50% Speed on SPARK Mini
         } else if (motorFlywheel != null) {
-            motorFlywheel.setPower(power);
+            motorFlywheel.setPower(POWER_MAX);
         }
     }
 
     public void spinReverseMaxSpeed() {
+        setReversePower(POWER_MAX);
+    }
+
+    public void setReversePower(double power) {
+        double magnitude = Math.max(POWER_OFF, Math.min(POWER_MAX, power));
         if (sparkMiniFlywheel != null) {
-            sparkMiniFlywheel.setPower(-POWER_MAX); // -100% Reverse Speed on SPARK Mini
+            sparkMiniFlywheel.setPower(-magnitude);
         } else if (motorFlywheel != null) {
-            motorFlywheel.setPower(-POWER_MAX);
+            motorFlywheel.setPower(-magnitude);
         }
     }
 

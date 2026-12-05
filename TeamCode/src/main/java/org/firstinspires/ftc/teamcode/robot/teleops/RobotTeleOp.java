@@ -1,16 +1,22 @@
-package org.firstinspires.ftc.teamcode.robot;
+package org.firstinspires.ftc.teamcode.robot.teleops;
 
+import com.acmerobotics.dashboard.config.Config;
+import com.qualcomm.robotcore.hardware.CRServo;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
-import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 
+import org.firstinspires.ftc.teamcode.robot.subsystems.Robot;
 import org.firstinspires.ftc.vision.apriltag.AprilTagDetection;
 
 import java.util.List;
 
+@Config
 @TeleOp(name = "Robot TeleOp", group = "Main")
-@Disabled
 public class RobotTeleOp extends LinearOpMode {
+
+    public static volatile double MOVE_X = 0.0;
+    public static volatile double MOVE_Y = 0.0;
+    public static volatile double DURATION = 0.0;
 
     private final Robot robot = new Robot();
 
@@ -26,31 +32,44 @@ public class RobotTeleOp extends LinearOpMode {
     private static final double P_DRIVE_GAIN = 0.03;
     private static final double P_TURN_GAIN  = 0.02;
 
+    public static double SHOOTER_TARGET_RPM = 5000;
+    // Estimated flywheel RPM at full power. Calibrate using a tachometer.
+    public static double SERVO_SHOOTER_FULL_POWER_RPM = 6000.0;
+
     @Override
     public void runOpMode() {
 
         robot.init(hardwareMap);
+        boolean servoShooters = (hardwareMap.tryGet(CRServo.class, "shooter1") != null
+                || hardwareMap.tryGet(CRServo.class, "shooter") != null)
+                && hardwareMap.tryGet(CRServo.class, "shooter2") != null;
+        String shooterStatus = servoShooters ? "Servo-port power (no RPM feedback)"
+                : "Open-loop power (check shooter port configuration)";
 
         telemetry.addLine("==============================");
         telemetry.addLine("       ROBOT INITIALIZED");
         telemetry.addLine("==============================");
-        telemetry.addLine("Left Stick    = Drive / Strafe");
+        telemetry.addLine("Left Stick Y  = Manual Drive");
         telemetry.addLine("Right Stick X = Manual Turn");
         telemetry.addLine("LB / RB       = Camera AprilTag Auto-Align");
         telemetry.addLine("D-Pad Left/Right = Rotate Turret 360°");
         telemetry.addLine("Left Trigger  = Run Intake (Port 2)");
-        telemetry.addLine("Right Trigger = Shoot (Shooter 1 & 2 at 100%)");
+        telemetry.addLine("Right Trigger = Shoot (reverse) + Run Transfer");
+        telemetry.addData("Shooter Status", shooterStatus);
         telemetry.addLine("Y Button      = Toggle Intake Direction");
         telemetry.addLine("A Button      = Match Loader Servo DOWN 90°");
-        telemetry.addLine("X Button      = Direct Intake OUT (Reverse)");
+        telemetry.addLine("X Button      = Reverse Intake");
         telemetry.update();
 
         waitForStart();
 
         if (isStopRequested()) {
+            stopShooter();
             robot.close();
             return;
         }
+
+        double lastTime = getRuntime();
 
         while (opModeIsActive()) {
 
@@ -58,7 +77,7 @@ public class RobotTeleOp extends LinearOpMode {
 
             double drive  = -gamepad1.left_stick_y;
             double strafe = gamepad1.left_stick_x;
-            double turn   = -gamepad1.right_stick_x;
+            double turn   = gamepad1.right_stick_x;
 
             // ==================================
             // CAMERA APRILTAG AUTO-ALIGNMENT (LB / RB)
@@ -67,7 +86,14 @@ public class RobotTeleOp extends LinearOpMode {
             boolean leftBumper  = gamepad1.left_bumper;
             boolean rightBumper = gamepad1.right_bumper;
 
-            if (leftBumper || rightBumper) {
+            double curtime = getRuntime();
+            if (DURATION > 0.0) {
+                double duration = curtime - lastTime;
+                if (duration > DURATION) DURATION -= duration;
+                else DURATION = 0.0;
+                drive = MOVE_Y;
+                strafe = MOVE_X;
+            } else if (leftBumper || rightBumper) {
 
                 String targetTagGroup = leftBumper
                         ? AprilTagVision.RED_AUDIENCE
@@ -103,6 +129,7 @@ public class RobotTeleOp extends LinearOpMode {
                     telemetry.addData("Auto-Align Status", "Target tag not in view!");
                 }
             }
+            lastTime = curtime;
 
             robot.drive(drive, strafe, turn);
 
@@ -154,14 +181,10 @@ public class RobotTeleOp extends LinearOpMode {
             double shooterTrigger = Math.max(gamepad1.right_trigger, gamepad2.right_trigger);
             boolean buttonX       = gamepad1.x || gamepad2.x;
 
-            // SHOOTER CONTROL (Right Trigger)
-            if (shooterTrigger > 0.05) {
-                robot.shooter1System.spinForwardMaxSpeed();
-                robot.shooter2System.spinForwardMaxSpeed();
-            } else {
-                robot.shooter1System.spinDown();
-                robot.shooter2System.spinDown();
-            }
+            // SHOOTER AND TRANSFER CONTROL (Right Trigger)
+            boolean shootPressed = shooterTrigger > 0.05;
+            robot.shooter.updateV2();
+            robot.intakeSystem.setTransferRunning(shootPressed);
 
             // INTAKE CONTROL (Left Trigger / Button X)
             if (buttonX) {
@@ -188,8 +211,8 @@ public class RobotTeleOp extends LinearOpMode {
             // ==================================
 
             telemetry.addLine("------------------------------");
-            telemetry.addData("Front motors", "L %.2f  R %.2f", robot.getFrontLeftPower(), robot.getFrontRightPower());
-            telemetry.addData("Back motors", "L %.2f  R %.2f", robot.getBackLeftPower(), robot.getBackRightPower());
+            telemetry.addData("Drive Left Power", "%.2f", robot.getLeftPower());
+            telemetry.addData("Drive Right Power", "%.2f", robot.getRightPower());
 
             telemetry.addLine("------------------------------");
             telemetry.addData("Turret Power", "%.2f", robot.turretSystem.getPower());
@@ -200,21 +223,25 @@ public class RobotTeleOp extends LinearOpMode {
             telemetry.addData("Intake Power", "%.2f", robot.intakeSystem.getPower());
 
             telemetry.addLine("------------------------------");
-            telemetry.addData("Shooter 1 Power", "%.2f", robot.shooter1System.getCurrentPower());
-            telemetry.addData("Shooter 2 Power", "%.2f", robot.shooter2System.getCurrentPower());
+            telemetry.addData("Shooter Status", shooterStatus);
+            telemetry.addData("Shooter Power", "%.2f", robot.shooter.getMasterPower());
+            telemetry.addData("Shooter Rpm", "%.2f", robot.shooter.getPrimaryRPM());
 
             telemetry.addLine("------------------------------");
             telemetry.addData("Match Loader Servo (A)", matchLoaderDown ? "DOWN (90°)" : "UP (Rest)");
             telemetry.addData("Match Loader Pos", "%.2f", robot.getMatchLoaderPosition());
 
             telemetry.addLine("------------------------------");
-            telemetry.addData("Pinpoint", robot.isPinpointReady() ? "READY" : "NOT FOUND - check I2C name 'pinpoint'");
-            telemetry.addData("Field coordinate status", "Pinpoint only; origin is bottom-left (0, 0)");
-            telemetry.addData("FIELD X (in, left edge = 0)", "%.1f", robot.getFieldX());
-            telemetry.addData("FIELD Y (in, bottom edge = 0)", "%.1f", robot.getFieldY());
-            telemetry.addData("Pinpoint Heading (deg)", "%.1f", Math.toDegrees(robot.getHeadingRadians()));
-            telemetry.addData("Pinpoint X encoder", robot.getParallelEncoderTicks());
-            telemetry.addData("Pinpoint Y encoder", robot.getPerpendicularEncoderTicks());
+            telemetry.addData("IMU", robot.isImuReady()
+                    ? "OK (" + robot.getImuName() + ")"
+                    : "NOT FOUND - check robot config");
+            telemetry.addData("X Odom", robot.isStrafePodMoving() ? "in motion" : "stopped");
+            telemetry.addData("Y Odom", robot.isForwardPodMoving() ? "in motion" : "stopped");
+            telemetry.addData("Parallel Odom Ticks", robot.getParallelEncoderTicks());
+            telemetry.addData("Perpendicular Odom Ticks", robot.getPerpendicularEncoderTicks());
+            telemetry.addData("Field X (in)", "%.1f", robot.getFieldX());
+            telemetry.addData("Field Y (in)", "%.1f", robot.getFieldY());
+            telemetry.addData("Heading (deg)", "%.1f", Math.toDegrees(robot.getHeadingRadians()));
             telemetry.addData("Distance Traveled (in)", "%.1f", robot.getDistanceTraveled());
 
             telemetry.addLine("------------------------------");
@@ -224,9 +251,13 @@ public class RobotTeleOp extends LinearOpMode {
         }
 
         robot.intakeSystem.stopIntake();
-        robot.shooter1System.spinDown();
-        robot.shooter2System.spinDown();
+        stopShooter();
+        robot.intakeSystem.setTransferRunning(false);
         robot.turretSystem.stopTurret();
         robot.close();
+    }
+
+    private void stopShooter() {
+        robot.shooter.stop();
     }
 }

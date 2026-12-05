@@ -11,10 +11,9 @@ import com.pedropathing.revhub.drivetrains.MecanumConfig;
 import com.pedropathing.revhub.localizers.PinpointConfig;
 import com.pedropathing.revhub.localizers.PinpointLocalizer;
 import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
+import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.HardwareMap;
-
-import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 
 /** Hardware and calibrated Pedro Pathing configuration for the competition robot. */
 public final class Constants {
@@ -36,20 +35,18 @@ public final class Constants {
         c.manualBrakeMode.set(true);
     });
 
-    /**
-     * goBILDA Pinpoint localizer. Configure the Control Hub I2C device with the name "pinpoint".
-     * Zero offsets are intentionally a starting point; tune the physical mounting offsets before
-     * relying on field coordinates during turns.
-     */
+    // goBILDA Pinpoint: both pods plug into the Pinpoint, which supplies X, Y and heading (own IMU).
+    // Offsets use goBILDA's convention (inches, measured from the robot's center of rotation):
+    //   xPodOffset = sideways distance of the FORWARD-measuring pod; LEFT of center is positive.
+    //   yPodOffset = forward distance of the STRAFE-measuring pod; FORWARD of center is positive.
+    // TODO: confirm signs on the robot (spin-in-place test in OdometryCalibrationDrive).
     public static PinpointConfig localizerConfig = new PinpointConfig(c -> {
         c.name.set("pinpoint");
-        c.podType.set(GoBildaPinpointDriver.GoBildaOdometryPods.goBILDA_4_BAR_POD);
-        c.xPodOffset.set(0.0);
-        c.yPodOffset.set(0.0);
+        c.xPodOffset.set(1.0);
+        c.yPodOffset.set(5.9);
         c.xPodDirection.set(GoBildaPinpointDriver.EncoderDirection.FORWARD);
-        c.yPodDirection.set(GoBildaPinpointDriver.EncoderDirection.FORWARD);
-        c.globalDistanceUnit.set(DistanceUnit.INCH);
-        c.offsetUnits.set(DistanceUnit.INCH);
+        c.yPodDirection.set(GoBildaPinpointDriver.EncoderDirection.REVERSED);
+        c.podType.set(GoBildaPinpointDriver.GoBildaOdometryPods.goBILDA_4_BAR_POD);
     });
 
     public static ForesightConfig foresightConfig = new ForesightConfig(c -> {
@@ -75,7 +72,16 @@ public final class Constants {
         c.headingConstraint.set(3.4);
     });
 
+    /** Drive motor names, in Pedro's FL, FR, BL, BR order. */
+    public static final String[] DRIVE_MOTOR_NAMES = {"frontleft", "frontright", "backleft", "backright"};
+
     public static Follower create(HardwareMap hardwareMap) {
+        // Pedro never sets the run mode, and a motor keeps the mode its last OpMode left it in.
+        // Pedro drives with raw power, so force open-loop: in RUN_USING_ENCODER, power 0 makes
+        // the hub's velocity loop actively hold zero speed, which can buzz and draw current.
+        for (String name : DRIVE_MOTOR_NAMES) {
+            hardwareMap.get(DcMotor.class, name).setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+        }
         return new Follower(
                 new PinpointLocalizer(hardwareMap, localizerConfig),
                 new Mecanum(hardwareMap, drivetrainConfig),

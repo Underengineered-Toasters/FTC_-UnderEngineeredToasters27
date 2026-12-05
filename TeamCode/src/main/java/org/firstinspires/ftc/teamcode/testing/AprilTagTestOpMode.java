@@ -1,94 +1,89 @@
 package org.firstinspires.ftc.teamcode.testing;
 
+import android.util.Size;
+
+import com.acmerobotics.dashboard.FtcDashboard;
+import com.acmerobotics.dashboard.config.Config;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 
-import org.firstinspires.ftc.teamcode.robot.AprilTagTargets;
-import org.firstinspires.ftc.teamcode.robot.AprilTagVision;
+import org.firstinspires.ftc.robotcore.external.stream.CameraStreamSource;
+import org.firstinspires.ftc.teamcode.robot.teleops.AprilTagTargets;
+import org.firstinspires.ftc.teamcode.robot.teleops.AprilTagVision;
 import org.firstinspires.ftc.vision.apriltag.AprilTagDetection;
+import org.firstinspires.ftc.vision.apriltag.AprilTagPoseFtc;
 
 import java.util.List;
 
+@Config
 @TeleOp(name = "AprilTag Test", group = "Vision")
 public class AprilTagTestOpMode extends LinearOpMode {
 
+    // Set before INIT. The Logitech C270 uses the SDK's built-in calibration at the default size.
+    public static int CAMERA_WIDTH = AprilTagVision.DEFAULT_CAMERA_RESOLUTION.getWidth();
+    public static int CAMERA_HEIGHT = AprilTagVision.DEFAULT_CAMERA_RESOLUTION.getHeight();
+
     private final AprilTagVision vision = new AprilTagVision();
-    private static final String DESIRED_TARGET = AprilTagVision.RED_AUDIENCE;
 
     @Override
     public void runOpMode() {
-
-        vision.init(hardwareMap);
-
-        telemetry.addLine("Vision initialized. Waiting for start...");
-        telemetry.update();
-
-        waitForStart();
-
-        while (opModeIsActive()) {
-
-            List<AprilTagDetection> detections = vision.getDetections();
-            boolean targetFound = false;
-
-            telemetry.addData("AprilTag Targets", detections.size());
-            telemetry.addData("Looking for Target", DESIRED_TARGET);
-            telemetry.addLine("--------------------------------");
-
-            for (AprilTagDetection tag : detections) {
-                String tagName = AprilTagTargets.nameOf(tag);
-                if (DESIRED_TARGET.equals(tagName)) {
-                    targetFound = true;
-                    telemetry.addLine(String.format(
-                            ">> TARGET FOUND (%s, ID/group %s) <<",
-                            tagName,
-                            AprilTagTargets.identityOf(tag)
-                    ));
-                } else {
-                    telemetry.addLine(String.format(
-                            "Tag (ID/group %s, %s):",
-                            AprilTagTargets.identityOf(tag),
-                            tagName
-                    ));
-                }
-
-                // Null check prevents NullPointerException
-                if (tag.ftcPose != null) {
-                    telemetry.addLine(String.format(
-                            "   Range: %.1fin | Bearing: %.1fdeg | Yaw: %.1fdeg",
-                            tag.ftcPose.range,
-                            tag.ftcPose.bearing,
-                            tag.ftcPose.yaw
-                    ));
-                    // BIOBUZZ tags ride on moving CELLs, so ftcPose is relative
-                    // to the tag, not an absolute field position.
-                    telemetry.addLine(String.format(
-                            "   Relative Pose: X %.1f  Y %.1f  Z %.1f in | Yaw %.1f deg",
-                            tag.ftcPose.x,
-                            tag.ftcPose.y,
-                            tag.ftcPose.z,
-                            tag.ftcPose.yaw
-                    ));
-                } else if (AprilTagTargets.centerOf(tag) != null) {
-                    telemetry.addLine(String.format(
-                            "   Pose unavailable (Center at X: %.0f, Y: %.0f)",
-                            AprilTagTargets.centerOf(tag).x,
-                            AprilTagTargets.centerOf(tag).y
-                    ));
-                } else {
-                    telemetry.addLine("   Pose unavailable");
-                }
-
-                telemetry.addLine("");
+        Size resolution = new Size(CAMERA_WIDTH, CAMERA_HEIGHT);
+        vision.init(hardwareMap, resolution);
+        FtcDashboard dashboard = FtcDashboard.getInstance();
+        CameraStreamSource cameraSource = vision.getCameraSource();
+        boolean streamRequested = dashboard != null && cameraSource != null;
+        try {
+            if (streamRequested) {
+                dashboard.startCameraStream(cameraSource, 15);
             }
 
-            if (!targetFound) {
-                telemetry.addLine("Status: Target \"" + DESIRED_TARGET + "\" not in view.");
+            while (!isStarted() && !isStopRequested()) {
+                showDetections(resolution);
+                sleep(50);
             }
 
-            telemetry.update();
-            sleep(20);
+            waitForStart();
+            while (opModeIsActive()) {
+                showDetections(resolution);
+                sleep(50);
+            }
+        } finally {
+            try {
+                if (streamRequested) {
+                    dashboard.stopCameraStream();
+                }
+            } finally {
+                vision.close();
+            }
+        }
+    }
+
+    private void showDetections(Size resolution) {
+        List<AprilTagDetection> detections = vision.getDetections();
+        telemetry.addData("Requested Resolution", "%d x %d",
+                resolution.getWidth(), resolution.getHeight());
+        telemetry.addData("Camera State", vision.getCameraState());
+        telemetry.addData("Camera FPS", "%.1f", vision.getFps());
+        telemetry.addData("AprilTag Detections", detections.size());
+
+        for (AprilTagDetection detection : detections) {
+            telemetry.addLine(String.format("%s (%s)",
+                    AprilTagTargets.nameOf(detection), AprilTagTargets.identityOf(detection)));
+            AprilTagPoseFtc pose = detection.ftcPose;
+            if (pose == null) {
+                telemetry.addLine("Pose unavailable");
+                continue;
+            }
+
+            // The FTC pose is relative to the camera. X and Y lie in its horizontal plane
+            // when the camera is mounted level.
+            telemetry.addData("Camera X / Y / Z (in)", "%.1f / %.1f / %.1f", pose.x, pose.y, pose.z);
+            telemetry.addData("Camera X–Y Distance (in)", "%.1f", Math.hypot(pose.x, pose.y));
+            telemetry.addData("Bearing (deg)", "%.1f", pose.bearing);
+            telemetry.addData("Yaw / Pitch / Roll (deg)", "%.1f / %.1f / %.1f",
+                    pose.yaw, pose.pitch, pose.roll);
         }
 
-        vision.close();
+        telemetry.update();
     }
 }
