@@ -204,7 +204,6 @@ public class RobotTeleOp extends LinearOpMode {
             }
 
             robot.update();
-            robot.updateOdometry();
 
             // ==================================
             // TELEMETRY
@@ -237,8 +236,6 @@ public class RobotTeleOp extends LinearOpMode {
                     : "NOT FOUND - check robot config");
             telemetry.addData("X Odom", robot.isStrafePodMoving() ? "in motion" : "stopped");
             telemetry.addData("Y Odom", robot.isForwardPodMoving() ? "in motion" : "stopped");
-            telemetry.addData("Parallel Odom Ticks", robot.getParallelEncoderTicks());
-            telemetry.addData("Perpendicular Odom Ticks", robot.getPerpendicularEncoderTicks());
             telemetry.addData("Field X (in)", "%.1f", robot.getFieldX());
             telemetry.addData("Field Y (in)", "%.1f", robot.getFieldY());
             telemetry.addData("Heading (deg)", "%.1f", Math.toDegrees(robot.getHeadingRadians()));

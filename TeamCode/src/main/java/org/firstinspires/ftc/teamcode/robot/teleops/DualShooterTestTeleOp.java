@@ -43,7 +43,7 @@ public class DualShooterTestTeleOp extends LinearOpMode {
         Robot robot = new Robot();
         robot.initDriveAndOdometry(hardwareMap);
         robot.initMatchLoader(hardwareMap);
-        boolean feederAvailable = robot.matchLoaderServo != null;
+        boolean feederAvailable = robot.flowerRampServo != null;
 
         EncoderDualShooterSubsystem shooter =
                 new EncoderDualShooterSubsystem(hardwareMap, "shooter1", "shooter2");
@@ -105,7 +105,6 @@ public class DualShooterTestTeleOp extends LinearOpMode {
                 double strafe = gamepad1.left_stick_x;
                 double turn = -gamepad1.right_stick_x;
                 robot.drive(drive, strafe, turn);
-                robot.updateOdometry();
 
                 double hiveXInches = FIELD_CENTER_INCHES;
                 double robotCenterXInches = robot.getFieldX();
