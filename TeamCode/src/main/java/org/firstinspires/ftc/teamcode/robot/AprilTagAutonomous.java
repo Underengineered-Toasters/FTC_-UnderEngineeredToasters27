@@ -103,7 +103,7 @@ public class AprilTagAutonomous extends LinearOpMode {
         telemetry.addLine("Step 5: Parking robot...");
         telemetry.update();
         driveTime(-0.3, 0.0, 0.8); // Back up safely
-        robot.drive(0, 0);         // Stop all motors
+        robot.drive(0, 0, 0);      // Stop all motors
 
         telemetry.addLine("=================================");
         telemetry.addLine("    AUTONOMOUS PATH COMPLETED    ");
@@ -127,12 +127,12 @@ public class AprilTagAutonomous extends LinearOpMode {
     private void driveTime(double forward, double turn, double durationSeconds) {
         timer.reset();
         while (opModeIsActive() && timer.seconds() < durationSeconds) {
-            robot.drive(forward, turn);
+            robot.drive(forward, 0, turn);
             telemetry.addData("Path Execution", "Driving (Fwd: %.2f, Turn: %.2f) - %.1fs / %.1fs",
                     forward, turn, timer.seconds(), durationSeconds);
             telemetry.update();
         }
-        robot.drive(0, 0);
+        robot.drive(0, 0, 0);
     }
 
     /**
@@ -159,13 +159,13 @@ public class AprilTagAutonomous extends LinearOpMode {
                 drivePower = Math.max(-MAX_AUTO_SPEED, Math.min(MAX_AUTO_SPEED, drivePower));
                 turnPower = Math.max(-MAX_AUTO_TURN, Math.min(MAX_AUTO_TURN, turnPower));
 
-                robot.drive(drivePower, turnPower);
+                robot.drive(drivePower, 0, turnPower);
 
                 // Check if aligned within tolerance
                 if (Math.abs(rangeError) < DISTANCE_TOLERANCE_INCHES &&
                         Math.abs(bearingError) < BEARING_TOLERANCE_DEGREES) {
                     aligned = true;
-                    robot.drive(0, 0);
+                    robot.drive(0, 0, 0);
                     telemetry.addLine(">> VERIFIED & ALIGNED TO TAG " + targetTagId + " <<");
                 } else {
                     telemetry.addData("Tag " + targetTagId + " Verified", "Range Error: %.1fin, Bearing Error: %.1fdeg",
@@ -173,14 +173,14 @@ public class AprilTagAutonomous extends LinearOpMode {
                 }
             } else {
                 // If tag is not in view yet, slowly rotate to search for it
-                robot.drive(0, 0.15);
+                robot.drive(0, 0, 0.15);
                 telemetry.addData("Tag " + targetTagId, "Not in view - Scanning...");
             }
 
             telemetry.update();
         }
 
-        robot.drive(0, 0);
+        robot.drive(0, 0, 0);
     }
 
     /**

@@ -8,17 +8,20 @@ import com.pedropathing.math.Matrix;
 import com.pedropathing.math.Vector2D;
 import com.pedropathing.revhub.drivetrains.Mecanum;
 import com.pedropathing.revhub.drivetrains.MecanumConfig;
-import com.pedropathing.revhub.localizers.Encoder;
-import com.pedropathing.revhub.localizers.RevHubIMU;
-import com.pedropathing.revhub.localizers.TwoWheelConfig;
-import com.pedropathing.revhub.localizers.TwoWheelLocalizer;
-import com.qualcomm.hardware.rev.RevHubOrientationOnRobot;
+import com.pedropathing.revhub.localizers.PinpointConfig;
+import com.pedropathing.revhub.localizers.PinpointLocalizer;
+import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.HardwareMap;
+
+import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 
 /** Hardware and calibrated Pedro Pathing configuration for the competition robot. */
 public final class Constants {
     private Constants() { }
+
+    /** Safety switch for generated autonomous paths. Set true only after confirming localization. */
+    public static final boolean AUTONOMOUS_ARMED = true;
 
     public static MecanumConfig drivetrainConfig = new MecanumConfig(c -> {
         c.frontLeftName.set("frontleft");
@@ -26,7 +29,6 @@ public final class Constants {
         c.backLeftName.set("backleft");
         c.backRightName.set("backright");
 
-        // Replace only if a future Mecanum Tuner result says otherwise.
         c.frontLeftDirection.set(DcMotorSimple.Direction.REVERSE);
         c.frontRightDirection.set(DcMotorSimple.Direction.FORWARD);
         c.backLeftDirection.set(DcMotorSimple.Direction.FORWARD);
@@ -34,24 +36,22 @@ public final class Constants {
         c.manualBrakeMode.set(true);
     });
 
-    // Values measured with the team's Two Wheel AutoTune procedure.
-    public static TwoWheelConfig localizerConfig = new TwoWheelConfig(c -> {
-        c.xPodName.set("forwardOdo");
-        c.yPodName.set("strafeOdo");
-        c.imuName.set("imu");
-        c.xPodOffset.set(-3.793554066902618);
-        c.yPodOffset.set(-6.191647312322701);
-        c.forwardTicksToInches.set(0.0016335172015208453);
-        c.strafeTicksToInches.set(0.0018013083543485444);
-        c.xPodDirection.set(Encoder.FORWARD);
-        c.yPodDirection.set(Encoder.FORWARD);
-        c.imu.set(new RevHubIMU(new RevHubOrientationOnRobot(
-                RevHubOrientationOnRobot.LogoFacingDirection.FORWARD,
-                RevHubOrientationOnRobot.UsbFacingDirection.RIGHT
-        )));
+    /**
+     * goBILDA Pinpoint localizer. Configure the Control Hub I2C device with the name "pinpoint".
+     * Zero offsets are intentionally a starting point; tune the physical mounting offsets before
+     * relying on field coordinates during turns.
+     */
+    public static PinpointConfig localizerConfig = new PinpointConfig(c -> {
+        c.name.set("pinpoint");
+        c.podType.set(GoBildaPinpointDriver.GoBildaOdometryPods.goBILDA_4_BAR_POD);
+        c.xPodOffset.set(0.0);
+        c.yPodOffset.set(0.0);
+        c.xPodDirection.set(GoBildaPinpointDriver.EncoderDirection.FORWARD);
+        c.yPodDirection.set(GoBildaPinpointDriver.EncoderDirection.FORWARD);
+        c.globalDistanceUnit.set(DistanceUnit.INCH);
+        c.offsetUnits.set(DistanceUnit.INCH);
     });
 
-    // Foresight values measured by the team's AutoTune procedure.
     public static ForesightConfig foresightConfig = new ForesightConfig(c -> {
         Controller primaryForward = Controller.proportional(0.3);
         Controller secondaryForward = Controller.proportional(0.1);
@@ -77,7 +77,7 @@ public final class Constants {
 
     public static Follower create(HardwareMap hardwareMap) {
         return new Follower(
-                new TwoWheelLocalizer(hardwareMap, localizerConfig),
+                new PinpointLocalizer(hardwareMap, localizerConfig),
                 new Mecanum(hardwareMap, drivetrainConfig),
                 new Foresight(foresightConfig)
         );

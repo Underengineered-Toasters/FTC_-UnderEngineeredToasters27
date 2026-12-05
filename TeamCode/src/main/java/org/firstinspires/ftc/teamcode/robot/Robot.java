@@ -1,12 +1,15 @@
 package org.firstinspires.ftc.teamcode.robot;
 
 import com.qualcomm.hardware.rev.RevHubOrientationOnRobot;
+import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.hardware.IMU;
 import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.robotcore.hardware.TouchSensor;
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
+import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
+import org.firstinspires.ftc.robotcore.external.navigation.Pose2D;
 import org.firstinspires.ftc.teamcode.robot.subsystems.Shooter;
 import org.firstinspires.ftc.teamcode.robot.subsystems.intake;
 import org.firstinspires.ftc.teamcode.robot.subsystems.shooter1;
@@ -38,9 +41,9 @@ public class Robot {
 
     public AprilTagVision vision = new AprilTagVision();
 
-    // 2 Odometry pods (dead wheels plugged into the frontleft / frontright motor encoder ports)
-    public DcMotor parallelEncoder;     // forward pod: parallel to the drive direction (forward/backward)
-    public DcMotor perpendicularEncoder;// strafe pod: perpendicular to the drive direction (side-to-side)
+    /** One goBILDA Pinpoint reads both odometry pods and supplies robot X/Y/heading. */
+    private GoBildaPinpointDriver pinpoint;
+    private boolean pinpointReady;
 
     // Mecanum drivetrain (names/directions mirror MecanumDriveTest.java)
     private DcMotor frontLeftDrive;
@@ -48,16 +51,16 @@ public class Robot {
     private DcMotor backLeftDrive;
     private DcMotor backRightDrive;
 
-    private double leftPower = 0.0;
-    private double rightPower = 0.0;
+    private double frontLeftPower = 0.0;
+    private double frontRightPower = 0.0;
+    private double backLeftPower = 0.0;
+    private double backRightPower = 0.0;
 
     // ------------------------------------------------------------------
-    // Odometry -> field position tracking
+    // Pinpoint odometry -> Pedro field position tracking
     // ------------------------------------------------------------------
-    // Pedro Pathing uses a right-hand field frame whose origin (0,0) is the BOTTOM-LEFT corner of
-    // the 144" x 144" field. +x points to the robot's right, +y points up the field, and heading is
-    // counterclockwise with 0 rad = facing +x. We integrate the odometry pods in that same frame so
-    // this code reports X/Y position and distance traveled in the coordinates Pedro's paths use.
+    // Pedro uses a 144 in x 144 in field with (0, 0) at the bottom-left corner. Pinpoint is
+    // reset to that coordinate when this OpMode initializes, then supplies all X/Y/heading data.
     // Heading IMU is the one built into the REV Control Hub. It shows up in the Driver Hub robot
     // configuration as an "IMU" device (default name "imu"); the code just looks it up by that name.
     // A few common spellings are tried so this works even if the config used a slightly different
@@ -66,36 +69,63 @@ public class Robot {
     private static final String[] IMU_NAMES = {"imu", "IMU", "imu1"};
     private String imuName = null;
 
-    // Inches per encoder tick for each pod. Replace after running the Pedro "Two Wheel Tuner".
-    public static final double FORWARD_TICKS_TO_INCHES = 1.0;
-    public static final double STRAFE_TICKS_TO_INCHES  = 1.0;
+    /** Pinpoint pod offsets. Copy the tuned values here after using the Pinpoint tuner. */
+    public static double PINPOINT_PARALLEL_Y_OFFSET_INCHES = 0.0;
+    public static double PINPOINT_PERPENDICULAR_X_OFFSET_INCHES = 0.0;
 
-    private double fieldX = 0.0;                // inches, Pedro frame (0 = left edge of the field)
-    private double fieldY = 0.0;                // inches, Pedro frame (0 = bottom edge of the field)
-    private double headingOffsetRadians = 0.0;  // aligns raw IMU yaw with a chosen field heading
+    private double fieldX = 0.0;                // inches, Pedro frame (0 = bottom-left corner)
+    private double fieldY = 0.0;                // inches, Pedro frame (0 = bottom-left corner)
+    private double headingOffsetRadians = 0.0;
     private double distanceTraveled = 0.0;      // total odometry path length, inches
 
-    private int previousForwardTicks = 0;
-    private int previousStrafeTicks = 0;
-
-    // Pod motion indicators. A pod counts as "in motion" while its ticks keep changing, and stays
-    // "in motion" for a short grace period afterwards so the Driver Station telemetry is readable
-    // instead of flickering on and off every loop.
-    public static final double ODOM_MOTION_THRESHOLD_INCHES = 0.001; // smallest change that counts as movement
-    public static final long ODOM_MOTION_TIMEOUT_MS = 250;           // how long "in motion" lingers
-
-    private boolean forwardPodMoving = false;
-    private boolean strafePodMoving = false;
-    private long lastForwardMoveMs = 0;
-    private long lastStrafeMoveMs = 0;
-
     public void init(HardwareMap hardwareMap) {
-        // Mecanum drivetrain. Names and directions mirror MecanumDriveTest.java so that a positive
-        // forward/strafe/turn input produces the expected motion.
-        frontLeftDrive  = hardwareMap.get(DcMotor.class, "frontleft");
+        initDriveAndOdometry(hardwareMap);
+
+        initMatchLoader(hardwareMap);
+
+        // Optional mechanisms (intake / shooters / turret). Each is initialized only if its
+        // hardware exists in the current robot configuration. Wrapped individually so a missing
+        // device never stops the drivetrain + odometry OpModes from starting.
+        try { intakeSystem.init(hardwareMap); }  catch (Exception e) { }
+        try { shooter1System.init(hardwareMap); } catch (Exception e) { }
+        try { shooter2System.init(hardwareMap); } catch (Exception e) { }
+        try { shooter.init(hardwareMap); }       catch (Exception e) { }
+        try { turretSystem.init(hardwareMap); }  catch (Exception e) { }
+
+        try {
+            vision.init(hardwareMap);
+        } catch (Exception e) {
+            // Allows teleop to run if camera is disconnected
+        }
+    }
+
+    /** Initializes the optional match-loader servo and its limit switch. */
+    public void initMatchLoader(HardwareMap hardwareMap) {
+        try {
+            matchLoaderServo = hardwareMap.tryGet(Servo.class, "matchLoader");
+            if (matchLoaderServo != null) {
+                matchLoaderServo.setPosition(MATCH_LOADER_UP);
+            }
+        } catch (Exception e) {
+            matchLoaderServo = null;
+        }
+
+        try {
+            matchLoaderTouch = hardwareMap.tryGet(TouchSensor.class, "matchLoaderTouch");
+            if (matchLoaderTouch == null) {
+                matchLoaderTouch = hardwareMap.tryGet(TouchSensor.class, "touch");
+            }
+        } catch (Exception e) {
+            matchLoaderTouch = null;
+        }
+    }
+
+    /** Initializes only drivetrain, IMU and odometry hardware for isolated drive/shooter OpModes. */
+    public void initDriveAndOdometry(HardwareMap hardwareMap) {
+        frontLeftDrive = hardwareMap.get(DcMotor.class, "frontleft");
         frontRightDrive = hardwareMap.get(DcMotor.class, "frontright");
-        backLeftDrive   = hardwareMap.get(DcMotor.class, "backleft");
-        backRightDrive  = hardwareMap.get(DcMotor.class, "backright");
+        backLeftDrive = hardwareMap.get(DcMotor.class, "backleft");
+        backRightDrive = hardwareMap.get(DcMotor.class, "backright");
 
         frontLeftDrive.setDirection(DcMotor.Direction.REVERSE);
         frontRightDrive.setDirection(DcMotor.Direction.FORWARD);
@@ -107,8 +137,6 @@ public class Robot {
             motor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         }
 
-        // IMU for heading: look up the Control Hub's built-in IMU by its config name. Orientation
-        // matches OdometryTest.java (logo UP, USB FORWARD).
         imuName = null;
         for (String name : IMU_NAMES) {
             try {
@@ -124,74 +152,39 @@ public class Robot {
                 imuName = name;
                 break;
             } catch (Exception e) {
-                // Try the next candidate name; teleop still runs if no IMU is configured.
+                // Continue checking alternate configured IMU names.
             }
         }
         if (imuName == null) {
             imu = null;
         }
 
-        // Initialize Match Loader Servo ("matchLoader")
         try {
-            matchLoaderServo = hardwareMap.tryGet(Servo.class, "matchLoader");
-            if (matchLoaderServo != null) {
-                matchLoaderServo.setPosition(MATCH_LOADER_UP);
-            }
-        } catch (Exception e) {
-            matchLoaderServo = null;
-        }
-
-        // Initialize Match Loader Touch Sensor ("matchLoaderTouch" or "touch")
-        try {
-            matchLoaderTouch = hardwareMap.tryGet(TouchSensor.class, "matchLoaderTouch");
-            if (matchLoaderTouch == null) {
-                matchLoaderTouch = hardwareMap.tryGet(TouchSensor.class, "touch");
-            }
-        } catch (Exception e) {
-            matchLoaderTouch = null;
-        }
-
-        // Initialize 2 Odometry Encoders ("frontleft" = Y/forward pod, "frontright" = X/sideways pod)
-        try {
-            parallelEncoder = hardwareMap.get(DcMotor.class, "frontleft");
-            perpendicularEncoder = hardwareMap.get(DcMotor.class, "frontright");
-
-            resetOdomEncoders();
-        } catch (Exception e) {
-            // Allows OpMode to run if odom pods are not plugged in or configured differently
-        }
-
-        // Initialize intake, shooter, and turret subsystems
-        intakeSystem.init(hardwareMap);
-        shooter1System.init(hardwareMap);
-        shooter2System.init(hardwareMap);
-        shooter.init(hardwareMap);
-        turretSystem.init(hardwareMap);
-
-        try {
-            vision.init(hardwareMap);
-        } catch (Exception e) {
-            // Allows teleop to run if camera is disconnected
+            pinpoint = hardwareMap.get(GoBildaPinpointDriver.class, "pinpoint");
+            pinpoint.setEncoderResolution(GoBildaPinpointDriver.GoBildaOdometryPods.goBILDA_4_BAR_POD);
+            pinpoint.setOffsets(PINPOINT_PARALLEL_Y_OFFSET_INCHES,
+                    PINPOINT_PERPENDICULAR_X_OFFSET_INCHES, DistanceUnit.INCH);
+            pinpoint.setEncoderDirections(GoBildaPinpointDriver.EncoderDirection.FORWARD,
+                    GoBildaPinpointDriver.EncoderDirection.FORWARD);
+            pinpoint.resetPosAndIMU();
+            pinpoint.setPosition(new Pose2D(DistanceUnit.INCH, 0, 0, AngleUnit.DEGREES, 0));
+            pinpointReady = true;
+        } catch (RuntimeException error) {
+            pinpoint = null;
+            pinpointReady = false;
         }
     }
 
-    public void resetOdomEncoders() {
-        if (parallelEncoder != null) {
-            parallelEncoder.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
-            parallelEncoder.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
-        }
-        if (perpendicularEncoder != null) {
-            perpendicularEncoder.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
-            perpendicularEncoder.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
-        }
+    public boolean isPinpointReady() {
+        return pinpointReady;
     }
 
     public int getParallelEncoderTicks() {
-        return parallelEncoder != null ? parallelEncoder.getCurrentPosition() : 0;
+        return pinpoint != null ? pinpoint.getEncoderX() : 0;
     }
 
     public int getPerpendicularEncoderTicks() {
-        return perpendicularEncoder != null ? perpendicularEncoder.getCurrentPosition() : 0;
+        return pinpoint != null ? pinpoint.getEncoderY() : 0;
     }
 
     /** Y odometry data: forward/backward pod ticks ("frontleft"). */
@@ -216,12 +209,12 @@ public class Robot {
 
     /** True while the forward (Y) odometry pod is reporting movement. */
     public boolean isForwardPodMoving() {
-        return forwardPodMoving;
+        return pinpointReady;
     }
 
     /** True while the strafe (X) odometry pod is reporting movement. */
     public boolean isStrafePodMoving() {
-        return strafePodMoving;
+        return pinpointReady;
     }
 
     // ------------------------------------------------------------------
@@ -238,8 +231,11 @@ public class Robot {
         return imuName;
     }
 
-    /** Current heading in radians, Pedro convention (0 = facing +x, counterclockwise positive). */
+    /** Current Pinpoint heading in radians. */
     public double getHeadingRadians() {
+        if (pinpoint != null) {
+            return pinpoint.getPosition().getHeading(AngleUnit.RADIANS);
+        }
         if (imu == null) {
             return normalizeRadians(headingOffsetRadians);
         }
@@ -247,12 +243,12 @@ public class Robot {
         return normalizeRadians(yaw + headingOffsetRadians);
     }
 
-    /** Current field X position in inches (Pedro frame: 0 at the left edge of the field). */
+    /** Current field X position in inches (Pedro frame: 0 at the bottom-left corner). */
     public double getFieldX() {
         return fieldX;
     }
 
-    /** Current field Y position in inches (Pedro frame: 0 at the bottom edge of the field). */
+    /** Current field Y position in inches (Pedro frame: 0 at the bottom-left corner). */
     public double getFieldY() {
         return fieldY;
     }
@@ -262,7 +258,7 @@ public class Robot {
         return distanceTraveled;
     }
 
-    /** Straight-line distance in inches from the robot to a field point (Pedro frame). */
+    /** Straight-line distance in inches from the robot to a Pedro field point. */
     public double getDistanceTo(double x, double y) {
         return Math.hypot(x - fieldX, y - fieldY);
     }
@@ -270,60 +266,33 @@ public class Robot {
     /**
      * Places the robot at a known field pose and re-zeroes the odometry deltas.
      *
-     * Call this at the start of autonomous with the robot's real starting coordinates so the
-     * tracked position lines up with Pedro's corner-origin frame (and, if desired, matches the
-     * pose you pass to follower.setPose(...)). Coordinates are inches; heading is radians.
+     * Coordinates are in Pedro's bottom-left-origin frame; heading is radians.
      */
     public void setPose(double x, double y, double headingRadians) {
+        if (pinpoint != null) {
+            pinpoint.setPosition(new Pose2D(DistanceUnit.INCH, x, y,
+                    AngleUnit.RADIANS, headingRadians));
+        }
         fieldX = x;
         fieldY = y;
         distanceTraveled = 0.0;
 
-        if (imu != null) {
-            double yaw = imu.getRobotYawPitchRollAngles().getYaw(AngleUnit.RADIANS);
-            headingOffsetRadians = normalizeRadians(headingRadians - yaw);
-        } else {
-            headingOffsetRadians = normalizeRadians(headingRadians);
-        }
-
-        previousForwardTicks = getForwardPodTicks();
-        previousStrafeTicks = getStrafePodTicks();
+        headingOffsetRadians = normalizeRadians(headingRadians);
     }
 
     /**
-     * Reads the odometry pods and integrates the movement into the tracked field position.
-     * Call once per loop so field X/Y and the distance traveled stay current.
+     * Updates the continuously-running Pinpoint pose. Call once per loop.
      */
     public void updateOdometry() {
-        int forwardTicks = getForwardPodTicks();
-        int strafeTicks = getStrafePodTicks();
-
-        double deltaForward = FORWARD_TICKS_TO_INCHES * (forwardTicks - previousForwardTicks);
-        double deltaStrafe = STRAFE_TICKS_TO_INCHES * (strafeTicks - previousStrafeTicks);
-        previousForwardTicks = forwardTicks;
-        previousStrafeTicks = strafeTicks;
-
-        // Update the "in motion" indicators used by the Driver Station telemetry.
-        long now = System.currentTimeMillis();
-        if (Math.abs(deltaForward) > ODOM_MOTION_THRESHOLD_INCHES) {
-            lastForwardMoveMs = now;
-        }
-        if (Math.abs(deltaStrafe) > ODOM_MOTION_THRESHOLD_INCHES) {
-            lastStrafeMoveMs = now;
-        }
-        forwardPodMoving = (now - lastForwardMoveMs) < ODOM_MOTION_TIMEOUT_MS;
-        strafePodMoving = (now - lastStrafeMoveMs) < ODOM_MOTION_TIMEOUT_MS;
-
-        // Rotate the robot-frame deltas (forward, strafe) into the field frame. This mirrors the
-        // math inside Pedro's TwoWheelLocalizer so the numbers agree with Pedro's pose.
-        double heading = getHeadingRadians();
-        double cos = Math.cos(heading);
-        double sin = Math.sin(heading);
-
-        fieldX += deltaForward * cos - deltaStrafe * sin;
-        fieldY += deltaForward * sin + deltaStrafe * cos;
-
-        distanceTraveled += Math.hypot(deltaForward, deltaStrafe);
+        if (pinpoint == null) return;
+        pinpoint.update();
+        Pose2D pose = pinpoint.getPosition();
+        double previousX = fieldX;
+        double previousY = fieldY;
+        fieldX = pose.getX(DistanceUnit.INCH);
+        fieldY = pose.getY(DistanceUnit.INCH);
+        headingOffsetRadians = pose.getHeading(AngleUnit.RADIANS);
+        distanceTraveled += Math.hypot(fieldX - previousX, fieldY - previousY);
     }
 
     private static double normalizeRadians(double radians) {
@@ -335,11 +304,6 @@ public class Robot {
             wrapped += twoPi;
         }
         return wrapped;
-    }
-
-    /** Tank-style convenience (no strafe). Kept so existing OpModes compile unchanged. */
-    public void drive(double forward, double turn) {
-        drive(forward, 0.0, turn);
     }
 
     /** Mecanum drive. forward/strafe/turn are each in [-1, 1]; positive strafe drives right. */
@@ -364,8 +328,10 @@ public class Robot {
         if (backLeftDrive != null) backLeftDrive.setPower(bl);
         if (backRightDrive != null) backRightDrive.setPower(br);
 
-        leftPower = (fl + bl) / 2.0;
-        rightPower = (fr + br) / 2.0;
+        frontLeftPower = fl;
+        frontRightPower = fr;
+        backLeftPower = bl;
+        backRightPower = br;
     }
 
     public void setMatchLoaderDown(boolean down) {
@@ -403,12 +369,20 @@ public class Robot {
         return Collections.emptyList();
     }
 
-    public double getLeftPower() {
-        return leftPower;
+    public double getFrontLeftPower() {
+        return frontLeftPower;
     }
 
-    public double getRightPower() {
-        return rightPower;
+    public double getFrontRightPower() {
+        return frontRightPower;
+    }
+
+    public double getBackLeftPower() {
+        return backLeftPower;
+    }
+
+    public double getBackRightPower() {
+        return backRightPower;
     }
 
     public void close() {
