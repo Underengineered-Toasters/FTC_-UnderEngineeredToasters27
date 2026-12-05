@@ -9,10 +9,9 @@ import com.qualcomm.robotcore.util.ElapsedTime;
 import com.qualcomm.robotcore.util.Range;
 import com.qualcomm.robotcore.util.RobotLog;
 
-import org.firstinspires.ftc.teamcode.robot.subsystems.DualShooterSubsystem;
+import org.firstinspires.ftc.teamcode.robot.subsystems.ShooterSubsystem;
 import org.firstinspires.ftc.teamcode.robot.subsystems.Intake;
 import org.firstinspires.ftc.teamcode.robot.subsystems.RpmPowerLookupTable;
-import org.firstinspires.ftc.teamcode.robot.subsystems.ShooterSubsystem;
 
 import java.util.ArrayList;
 import java.util.Comparator;

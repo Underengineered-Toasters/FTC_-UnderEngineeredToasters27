@@ -6,7 +6,7 @@ import com.acmerobotics.dashboard.telemetry.MultipleTelemetry;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 
-import org.firstinspires.ftc.teamcode.robot.subsystems.DualShooterSubsystem;
+import org.firstinspires.ftc.teamcode.robot.subsystems.ShooterSubsystem;
 import org.firstinspires.ftc.teamcode.robot.subsystems.Intake;
 
 /**
@@ -38,7 +38,7 @@ public class OpenLoopPowerToRpm extends LinearOpMode {
     public void runOpMode() {
         telemetry = new MultipleTelemetry(telemetry, FtcDashboard.getInstance().getTelemetry());
 
-        DualShooterSubsystem shooter = DualShooterSubsystem.tryCreateServoShooter(hardwareMap);
+        ShooterSubsystem shooter = ShooterSubsystem.tryCreateServoShooter(hardwareMap);
         if (shooter == null) {
             telemetry.addLine("No shooter found. Check the active Control Hub configuration.");
             telemetry.addLine("Expected a Continuous Rotation Servo named shooter.");

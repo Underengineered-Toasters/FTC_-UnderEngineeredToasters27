@@ -8,7 +8,7 @@ import com.qualcomm.robotcore.util.Range;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.robotcore.external.hardware.camera.WebcamName;
-import org.firstinspires.ftc.teamcode.robot.subsystems.DualShooterSubsystem;
+import org.firstinspires.ftc.teamcode.robot.subsystems.ShooterSubsystem;
 import org.firstinspires.ftc.teamcode.robot.subsystems.Intake;
 import org.firstinspires.ftc.teamcode.robot.subsystems.Turret;
 import org.firstinspires.ftc.teamcode.robot.teleops.AprilTagTargets;
@@ -60,7 +60,7 @@ public final class AutoMechanisms {
     private static final String CAMERA_NAME = "AprilTag Cam";
 
     private final AutoAim.Alliance alliance;
-    private final DualShooterSubsystem shooter;
+    private final ShooterSubsystem shooter;
     private final Intake intake;          // null until "intake" is configured
     private final Turret turretMotor;     // null until "turret" is configured
     private final AprilTagVision vision;  // null until the webcam is configured
@@ -77,7 +77,7 @@ public final class AutoMechanisms {
 
     public AutoMechanisms(HardwareMap hardwareMap, AutoAim.Alliance alliance) {
         this.alliance = alliance;
-        shooter = DualShooterSubsystem.tryCreateServoShooter(hardwareMap);
+        shooter = ShooterSubsystem.tryCreateServoShooter(hardwareMap);
         if (shooter != null) shooter.stop();
 
         if (hardwareMap.tryGet(DcMotor.class, INTAKE_NAME) != null) {
@@ -137,7 +137,7 @@ public final class AutoMechanisms {
 
         if (shooter != null) {
             targetRpm = shooting
-                    ? DualShooterSubsystem.interpolateTargetRpm(
+                    ? ShooterSubsystem.interpolateTargetRpm(
                             AutoAim.distanceToHive(pose.x(), pose.y(), pose.heading()))
                     : 0.0;
             shooter.setTargetRPM(targetRpm);
