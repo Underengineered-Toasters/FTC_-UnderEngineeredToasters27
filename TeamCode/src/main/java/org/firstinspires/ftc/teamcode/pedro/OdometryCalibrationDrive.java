@@ -6,6 +6,8 @@ import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 
+import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
+
 /** Manual mecanum drive with live goBILDA Pinpoint odometry through Pedro. */
 @TeleOp(name = "Odometry Calibration Drive", group = "Calibration")
 public class OdometryCalibrationDrive extends LinearOpMode {
@@ -18,6 +20,10 @@ public class OdometryCalibrationDrive extends LinearOpMode {
         // Both pods plug into the Pinpoint (X = forward pod, Y = strafe pod), not into motor ports.
         GoBildaPinpointDriver pinpoint =
                 hardwareMap.get(GoBildaPinpointDriver.class, Constants.localizerConfig.name.get());
+
+        pinpoint.setOffsets(5.9, 1.0, DistanceUnit.INCH);
+        pinpoint.setEncoderResolution(GoBildaPinpointDriver.GoBildaOdometryPods.goBILDA_4_BAR_POD);
+        pinpoint.setEncoderDirections(GoBildaPinpointDriver.EncoderDirection.FORWARD, GoBildaPinpointDriver.EncoderDirection.FORWARD);
 
         telemetry.addLine("Start sets the current robot pose to (0, 0, 0).");
         telemetry.addLine("Left stick: drive/strafe. Right stick X: turn. Left bumper: slow.");
