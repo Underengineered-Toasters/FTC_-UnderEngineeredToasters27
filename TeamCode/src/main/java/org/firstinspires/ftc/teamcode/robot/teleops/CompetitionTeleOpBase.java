@@ -24,7 +24,7 @@ public abstract class CompetitionTeleOpBase extends LinearOpMode {
             // Remapped from on-robot testing: with this wiring/config, Robot.drive's "forward" input turns
             // right, its "turn" input drives forward, and its "strafe" input is mirrored.
             double turn_wrong = dead(gamepad1.right_stick_x);
-            double strafe = dead(gamepad1.left_stick_x);
+            double strafe = dead(-gamepad1.left_stick_x);
             double forward_wrong = dead(-gamepad1.left_stick_y);
             // For some reason we are not comprehending, we have to switch forward and turn.
             double forward = turn_wrong;
@@ -48,6 +48,10 @@ public abstract class CompetitionTeleOpBase extends LinearOpMode {
             else if (robot.shooter != null) robot.shooter.stop();
             robot.update();
             telemetry.addData("Flower ramp G1 A", ramp ? "DEPLOYED" : "RETRACTED");
+            if (robot.flowerRampServo1 != null) {
+                telemetry.addData("Flower ramp Servo1:", "%.2f", robot.flowerRampServo1.getPosition());
+                telemetry.addData("Flower ramp Servo2:", "%.2f", robot.flowerRampServo2.getPosition());
+            }
             telemetry.addData("Odom reset G1 B", "X %.1f Y %.1f", robot.getFieldX(), robot.getFieldY());
             telemetry.addData("Shooter G2 A / D-pad", "%.0f RPM", targetRpm);
             telemetry.addData("Automatic G2 Y", auto ? "ON" : "OFF"); telemetry.update();

@@ -1,5 +1,6 @@
 package org.firstinspires.ftc.teamcode.robot.subsystems;
 
+import com.acmerobotics.dashboard.config.Config;
 import com.qualcomm.hardware.rev.RevHubOrientationOnRobot;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.HardwareMap;
@@ -13,6 +14,7 @@ import org.firstinspires.ftc.vision.apriltag.AprilTagDetection;
 import java.util.Collections;
 import java.util.List;
 
+@Config
 public class Robot {
 
     public Intake intakeSystem = new Intake();
@@ -32,6 +34,7 @@ public class Robot {
     public static volatile double FLOWER_RAMP_RETRACTED = 0.00;
     // Arm needs to be go down to pick the ball from the flower
     public static volatile double FLOWER_RAMP_DEPLOYED = 0.61;
+    public static volatile double SECOND_FLOWER_RAMP_DELTA = 0.0;
     public static final double MATCH_LOADER_DOWN_110 = FLOWER_RAMP_DEPLOYED;
 
     public AprilTagVision vision = new AprilTagVision();
@@ -306,7 +309,7 @@ public class Robot {
     private void setFlowerRampPosition(double position) {
         if (flowerRampServo1 != null) {
             flowerRampServo1.setPosition(position);
-            flowerRampServo2.setPosition(-position);
+            flowerRampServo2.setPosition(SECOND_FLOWER_RAMP_DELTA - position);
         }
     }
 
