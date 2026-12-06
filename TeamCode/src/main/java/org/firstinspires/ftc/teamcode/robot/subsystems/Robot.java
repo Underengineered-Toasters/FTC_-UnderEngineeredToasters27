@@ -133,9 +133,12 @@ public class Robot {
         backLeftDrive = hardwareMap.get(DcMotor.class, "backleft");
         backRightDrive = hardwareMap.get(DcMotor.class, "backright");
 
-        frontLeftDrive.setDirection(DcMotor.Direction.REVERSE);
+        // Left-side motors were inverted: forward stick spun the robot and the turn stick
+        // drove it forward/back, while strafe commands cancelled out. Flipping the left side
+        // makes left stick = forward/back/strafe and right stick = turn.
+        frontLeftDrive.setDirection(DcMotor.Direction.FORWARD);
         frontRightDrive.setDirection(DcMotor.Direction.FORWARD);
-        backLeftDrive.setDirection(DcMotor.Direction.FORWARD);
+        backLeftDrive.setDirection(DcMotor.Direction.REVERSE);
         backRightDrive.setDirection(DcMotor.Direction.REVERSE);
 
         for (DcMotor motor : new DcMotor[]{frontLeftDrive, frontRightDrive, backLeftDrive, backRightDrive}) {
