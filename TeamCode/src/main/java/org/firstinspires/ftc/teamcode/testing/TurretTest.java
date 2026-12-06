@@ -5,8 +5,7 @@ import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.TouchSensor;
 
-import org.firstinspires.ftc.teamcode.robot.subsystems.shooter1;
-import org.firstinspires.ftc.teamcode.robot.subsystems.shooter2;
+import org.firstinspires.ftc.teamcode.robot.subsystems.ShooterSubsystem;
 
 /** Safe manual test for the turret motor. */
 @TeleOp(name = "Turret Test", group = "Testing")
@@ -20,10 +19,7 @@ public class TurretTest extends LinearOpMode {
         DcMotor turret = hardwareMap.get(DcMotor.class, "turret");
         TouchSensor magneticLimit = hardwareMap.tryGet(TouchSensor.class, "mag");
         // These wrappers support SPARK Minis configured as CRServos on servo ports.
-        shooter1 shooterOne = new shooter1();
-        shooter2 shooterTwo = new shooter2();
-        shooterOne.init(hardwareMap);
-        shooterTwo.init(hardwareMap);
+        ShooterSubsystem shooter =  ShooterSubsystem.tryCreateServoShooter(hardwareMap);
 
         turret.setPower(0.0);
         turret.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
@@ -52,15 +48,12 @@ public class TurretTest extends LinearOpMode {
 
                 if (gamepad1.left_trigger > 0.05) {
                     if (shooterReversed) {
-                        shooterOne.spinReverseMaxSpeed();
-                        shooterTwo.spinReverseMaxSpeed();
+                        shooter.spinReverseMaxSpeed();
                     } else {
-                        shooterOne.spinForwardMaxSpeed();
-                        shooterTwo.spinForwardMaxSpeed();
+                        shooter.spinForwardMaxSpeed();
                     }
                 } else {
-                    shooterOne.spinDown();
-                    shooterTwo.spinDown();
+                    shooter.stop();
                 }
 
                 telemetry.addData("Commanded power", "%.2f", power);
@@ -69,15 +62,13 @@ public class TurretTest extends LinearOpMode {
                 telemetry.addData("Magnetic limit", magneticLimit != null && magneticLimit.isPressed()
                         ? "PRESSED" : "open / not configured");
                 telemetry.addData("Shooter direction (Y)", shooterReversed ? "REVERSE" : "FORWARD");
-                telemetry.addData("Shooter 1 power (LT)", "%.2f", shooterOne.getCurrentPower());
-                telemetry.addData("Shooter 2 power (LT)", "%.2f", shooterTwo.getCurrentPower());
+                telemetry.addData("Shooter power (LT)", "%.2f", shooter.getMasterPower());
                 telemetry.update();
                 idle();
             }
         } finally {
             turret.setPower(0.0);
-            shooterOne.spinDown();
-            shooterTwo.spinDown();
+            shooter.stop();
         }
     }
 }

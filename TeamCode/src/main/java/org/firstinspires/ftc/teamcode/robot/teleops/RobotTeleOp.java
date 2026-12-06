@@ -183,7 +183,7 @@ public class RobotTeleOp extends LinearOpMode {
 
             // SHOOTER AND TRANSFER CONTROL (Right Trigger)
             boolean shootPressed = shooterTrigger > 0.05;
-            robot.shooter.updateV2();
+            robot.shooter.update();
             robot.intakeSystem.setTransferRunning(shootPressed);
 
             // INTAKE CONTROL (Left Trigger / Button X)

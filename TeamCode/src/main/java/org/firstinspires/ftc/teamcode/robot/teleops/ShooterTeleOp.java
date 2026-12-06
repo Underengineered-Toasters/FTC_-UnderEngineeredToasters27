@@ -5,8 +5,7 @@ import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotor;
 
 import org.firstinspires.ftc.teamcode.robot.subsystems.EncoderDualShooterSubsystem;
-import org.firstinspires.ftc.teamcode.robot.subsystems.shooter1;
-import org.firstinspires.ftc.teamcode.robot.subsystems.shooter2;
+import org.firstinspires.ftc.teamcode.robot.subsystems.ShooterSubsystem;
 
 @TeleOp(name = "Drive + Shooter", group = "TeleOp")
 public class ShooterTeleOp extends LinearOpMode {
@@ -15,11 +14,12 @@ public class ShooterTeleOp extends LinearOpMode {
     private DcMotor right;
 
     // Two separate flywheel shooter instances
-    private final shooter1 shooter1System = new shooter1(); // Motor Port 2 ("shooter1")
-    private final shooter2 shooter2System = new shooter2(); // Motor Port 3 ("shooter2")
+    private ShooterSubsystem shooter1System; // Motor Port 2 ("shooter1")
 
     @Override
     public void runOpMode() {
+
+        ShooterSubsystem shooter1System = ShooterSubsystem.tryCreateServoShooter(hardwareMap); // Motor Port 2 ("shooter1")
 
         left = hardwareMap.get(DcMotor.class, "left");
         right = hardwareMap.get(DcMotor.class, "right");
@@ -32,10 +32,6 @@ public class ShooterTeleOp extends LinearOpMode {
 
         // Initialize both shooter subsystems
         EncoderDualShooterSubsystem shooter = EncoderDualShooterSubsystem.tryCreate(hardwareMap, false);
-        if (shooter == null) {
-            shooter1System.init(hardwareMap);
-            shooter2System.init(hardwareMap);
-        }
 
         telemetry.addLine("Ready.");
         telemetry.addLine("Left Stick Y = Drive");
@@ -79,17 +75,14 @@ public class ShooterTeleOp extends LinearOpMode {
             } else if (forwardRequested) {
                 // Right Trigger: Both motors spin FORWARD at 100% max speed
                 shooter1System.spinForwardMaxSpeed();
-                shooter2System.spinForwardMaxSpeed();
 
             } else if (reverseRequested) {
                 // Left Trigger: Both motors spin REVERSE at 100% max speed
                 shooter1System.spinReverseMaxSpeed();
-                shooter2System.spinReverseMaxSpeed();
 
             } else {
                 // Stop both flywheel motors
-                shooter1System.spinDown();
-                shooter2System.spinDown();
+                shooter1System.stop();
             }
 
             if (shooter != null) {
@@ -99,8 +92,7 @@ public class ShooterTeleOp extends LinearOpMode {
                 telemetry.addData("Shooter 1 / 2 Power", "%.2f / %.2f",
                         shooter.getMasterPower(), shooter.getFollowerPower());
             } else {
-                telemetry.addData("Shooter 1 / 2 Power", "%.2f / %.2f",
-                        shooter1System.getCurrentPower(), shooter2System.getCurrentPower());
+                telemetry.addData("Shooter Power", "%.2f", shooter1System.getMasterPower());
             }
             telemetry.addData("Drive Left", "%.2f", leftPower);
             telemetry.addData("Drive Right", "%.2f", rightPower);
@@ -111,8 +103,7 @@ public class ShooterTeleOp extends LinearOpMode {
         if (shooter != null) {
             shooter.stop();
         } else {
-            shooter1System.spinDown();
-            shooter2System.spinDown();
+            shooter1System.stop();
         }
     }
 }

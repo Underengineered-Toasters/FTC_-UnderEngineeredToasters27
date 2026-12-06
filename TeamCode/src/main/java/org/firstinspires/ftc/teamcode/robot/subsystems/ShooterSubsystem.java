@@ -25,16 +25,8 @@ public final class ShooterSubsystem {
 
     public static volatile double MAX_I_ACCUM = 2000.0;
 
-    private double lastFeedforwardPower = 0.0;
-
-    private ElapsedTime loopTimer = new ElapsedTime();
+    private final ElapsedTime loopTimer = new ElapsedTime();
     // Experiment 1 table: sorted ascending by wheel RPM -> { wheelRPM, motorPower }
-    public static double[][] FEED_FORWARD_TABLE = {
-            { 1500.0, 0.30 },
-            { 2200.0, 0.45 },
-            { 2800.0, 0.58 },
-            { 3450.0, 0.72 }
-    };
     private static final RpmPowerLookupTable FF_TABLE = new RpmPowerLookupTable(List.of(
             new RpmPowerLookupTable.Entry(0, 0.0),
             new RpmPowerLookupTable.Entry(2800, 0.594),
@@ -52,13 +44,10 @@ public final class ShooterSubsystem {
 
     private double targetRPM = 0.0;
     private double integralSum = 0.0;
-    private double lastError = 0.0;
-    private double lastTime = 0.0;
 
     private ShooterSubsystem(CRServo masterServo, DoubleSupplier primaryEncoderVelocity) {
         this.masterServo = masterServo;
         this.primaryEncoderVelocity = primaryEncoderVelocity;
-        this.lastTime = timer.seconds();
     }
 
     /** Returns null unless the shooter servo is configured. */
@@ -70,36 +59,6 @@ public final class ShooterSubsystem {
         return new ShooterSubsystem(
                 master,
                 ShooterEncoder.findVelocity(hardwareMap, "shooterEncoder"));
-    }
-
-    /** Interpolates baseline motor power from target RPM using FEED_FORWARD_TABLE. */
-    public static double lookupFeedForwardPower(double rpm) {
-        double[][] table = FEED_FORWARD_TABLE;
-        if (table == null || table.length == 0 || !Double.isFinite(rpm) || rpm <= 0.0) {
-            return 0.0;
-        }
-        if (table.length == 1 || rpm <= table[0][0]) {
-            return clamp01(table[0][1]);
-        }
-        if (rpm >= table[table.length - 1][0]) {
-            return clamp01(table[table.length - 1][1]);
-        }
-
-        for (int i = 1; i < table.length; i++) {
-            double r1 = table[i][0];
-            if (rpm <= r1) {
-                double r0 = table[i - 1][0];
-                double p0 = table[i - 1][1];
-                double p1 = table[i][1];
-                double span = r1 - r0;
-                if (span <= 1e-9) {
-                    return clamp01(p1);
-                }
-                double t = (rpm - r0) / span;
-                return clamp01(p0 + t * (p1 - p0));
-            }
-        }
-        return clamp01(table[table.length - 1][1]);
     }
 
     /** Interpolates target wheel RPM from distance using DISTANCE_RPM_TABLE. */
@@ -137,7 +96,6 @@ public final class ShooterSubsystem {
         if (!Double.isFinite(rpm) || rpm <= 0.0) {
             targetRPM = 0.0;
             integralSum = 0.0;
-            lastError = 0.0;
             return;
         }
         targetRPM = rpm;
@@ -146,13 +104,13 @@ public final class ShooterSubsystem {
     public double getTargetRPM() {
         return targetRPM;
     }
-    public void updateV2(){
-        double power = PowerCalc(loopTimer, targetRPM);
+    public void update(){
+        double power = calculatePower(loopTimer, targetRPM);
         loopTimer.reset();
         setOpenLoopPower(power);
     }
     /** Runs one closed-loop control step using FEED_FORWARD_TABLE + PID. */
-    public void update() {
+    /* public void update_old() {
         double now = timer.seconds();
         double dt = now - lastTime;
         if (dt <= 0.001) {
@@ -167,7 +125,7 @@ public final class ShooterSubsystem {
             return;
         }
 
-        double feedforward = lookupFeedForwardPower(targetRPM);
+        double feedforward = 0.0;// <- removed << lookupFeedForwardPower(targetRPM);
 
         double ticksPerRev = ENCODER_TICKS_PER_REV;
         double currentRPM = getPrimaryRPM();
@@ -191,7 +149,7 @@ public final class ShooterSubsystem {
         // Matches existing CRServo sign convention in setOpenLoopPower
         masterServo.setPower(-power);
         lastError = error;
-    }
+    }*/
 
     /** Returns the primary encoder's measured RPM, or NaN when feedback is unavailable. */
     public double getPrimaryRPM() {
@@ -211,16 +169,20 @@ public final class ShooterSubsystem {
         double clamped = Double.isFinite(power) ? Math.max(-1.0, Math.min(1.0, power)) : 0.0;
         targetRPM = 0.0;
         integralSum = 0.0;
-        lastError = 0.0;
-        lastTime = timer.seconds();
         masterServo.setPower(-clamped);
     }
 
+    // Obsolete, kept for backward compatibility
+    public void spinForwardMaxSpeed() {
+        setOpenLoopPower(1.0);
+    }
+    // Obsolete, kept for backward compatibility
+    public void spinReverseMaxSpeed() {
+        setOpenLoopPower(-1.0);
+    }
     public void stop() {
         targetRPM = 0.0;
         integralSum = 0.0;
-        lastError = 0.0;
-        lastTime = timer.seconds();
         masterServo.setPower(0.0);
     }
 
@@ -240,12 +202,12 @@ public final class ShooterSubsystem {
     }
 
     private double lastMeasuredRpm = Double.NaN;
-    private double PowerCalc(ElapsedTime loopTimer, double targetRpm){
+    private double calculatePower(ElapsedTime loopTimer, double targetRpm){
         double dt = Math.max(loopTimer.seconds(), 1e-4);
         loopTimer.reset();
 
         double measuredRpm = getPrimaryRPM();
-        lastFeedforwardPower = Range.clip(
+        double feedforwardPower = Range.clip(
                 FF_TABLE.interpolatePower(targetRpm, 0.0), 0.0, 1.0);
 
         double commandPower = 0.0;
@@ -266,7 +228,7 @@ public final class ShooterSubsystem {
                     : 0.0;
             lastMeasuredRpm = measuredRpm;
 
-            double rawPower = lastFeedforwardPower
+            double rawPower = feedforwardPower
                     + (kP * error)
                     + (kI * integralSum)
                     + (kD * derivative);
@@ -274,7 +236,7 @@ public final class ShooterSubsystem {
         } else {
             integralSum = 0.0;
             lastMeasuredRpm = Double.NaN;
-            commandPower = lastFeedforwardPower;
+            commandPower = feedforwardPower;
         }
 
         return commandPower;
