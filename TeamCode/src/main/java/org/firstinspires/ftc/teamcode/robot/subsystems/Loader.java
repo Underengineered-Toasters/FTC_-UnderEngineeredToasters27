@@ -11,9 +11,9 @@ import org.firstinspires.ftc.robotcore.external.Telemetry;
 public class Loader {
     public static volatile boolean OVERRIDE_ENABLED = false;
     public static volatile double REST_POWER = 0.0;
-    public static volatile double ACTIVE_POWER = -0.8;
-    public static volatile double SHOOT_POWER = -0.8;
-    public static volatile double STANDBY_POWER = 0.8;
+    public static volatile double ACTIVE_POWER = -1;
+    public static volatile double SHOOT_POWER = -1;
+    public static volatile double STANDBY_POWER = 1;
 
     private CRServo servo;
     private double power = REST_POWER;
