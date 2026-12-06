@@ -45,6 +45,7 @@ public final class ShooterSubsystem {
 
     private double targetRPM = 0.0;
     private double integralSum = 0.0;
+    private boolean reversed = false;
 
     private ShooterSubsystem(CRServo masterServo, DoubleSupplier primaryEncoderVelocity) {
         this.masterServo = masterServo;
@@ -174,7 +175,12 @@ public final class ShooterSubsystem {
         double clamped = clamp01(power);
         targetRPM = 0.0;
         integralSum = 0.0;
-        masterServo.setPower(-clamped);
+        masterServo.setPower((reversed ? 1.0 : -1.0) * clamped);
+    }
+
+    /** Reverses the shooter CRServo direction without changing its requested speed. */
+    public void setReversed(boolean reversed) {
+        this.reversed = reversed;
     }
 
     public void stop() {

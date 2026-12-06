@@ -100,19 +100,19 @@ public class BasicAutonomous extends LinearOpMode {
             telemetry.update();
             robot.intakeSystem.setPower(Intake.INTAKE_IN);
             robot.intakeSystem.setTransferRunning(true);
-            robot.intakeSystem.updateLoaderPower(false, false);
+            robot.loaderSystem.update(false, false);
             robot.shooter.setTargetRPM(SHOOT_RPM);
             sleepSec(SHOOT_WARMUP_SEC);
             int i;
             for (i = 0; i < SHOOT_COUNT; i++) {
-                robot.intakeSystem.updateLoaderPower(true, false);
+                robot.loaderSystem.update(true, false);
                 sleepSec(SHOOT_DURATION_SEC);
-                robot.intakeSystem.updateLoaderPower(true, true);
+                robot.loaderSystem.update(true, true);
                 sleepSec(SHOOT_STANDBY_DURATION);
             }
-            robot.intakeSystem.updateLoaderPower(true, false);
+            robot.loaderSystem.update(true, false);
             sleepSec(SHOOT_FINAL_DURATION_SEC);
-            robot.intakeSystem.updateLoaderPower(false, false);
+            robot.loaderSystem.update(false, false);
             telemetry.addLine("Step 2: move");
             telemetry.update();
         }

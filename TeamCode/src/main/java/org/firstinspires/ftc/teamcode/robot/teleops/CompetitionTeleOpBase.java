@@ -3,14 +3,14 @@ package org.firstinspires.ftc.teamcode.robot.teleops;
 import com.acmerobotics.dashboard.FtcDashboard;
 import com.acmerobotics.dashboard.telemetry.MultipleTelemetry;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
-import org.firstinspires.ftc.teamcode.robot.subsystems.Intake;
+import org.firstinspires.ftc.teamcode.robot.subsystems.Loader;
 import org.firstinspires.ftc.teamcode.robot.subsystems.Robot;
 
 /** Shared two-controller competition mapping; only Red/Blue subclasses are selectable. */
 public abstract class CompetitionTeleOpBase extends LinearOpMode {
     private static final double DEAD_BAND = .05, RPM_STEP = 100, HOLD_KP = .001, HOLD_MAX = .20;
     private final Robot robot = new Robot();
-    private boolean ramp, auto, prevA, prevB, prevY, prevUp, prevDown;
+    private boolean ramp, loaderActive, auto, reversed, prevA, prevB, prevY1, prevLoaderB2, prevY2, prevUp, prevDown;
     private double targetRpm = 2800;
     private int turretHold;
     protected abstract String alliance();
@@ -33,23 +33,32 @@ public abstract class CompetitionTeleOpBase extends LinearOpMode {
             robot.drive(forward, strafe, turn);
             telemetry.addData("Drive", "Fwd: %.2f, strafe: %.2f, turn: %.2f", forward, strafe, turn);
 
-            boolean intakeOut = gamepad1.left_trigger > DEAD_BAND;
-            boolean intakeIn = gamepad1.right_trigger > DEAD_BAND;
-            if (intakeOut && !intakeIn) robot.intakeSystem.intakeOut();
-            else if (intakeIn && !intakeOut) robot.intakeSystem.intakeIn();
+            boolean intakeActive = gamepad1.left_trigger > DEAD_BAND;
+            robot.intakeSystem.setReversed(reversed);
+            if (intakeActive) robot.intakeSystem.intakeIn();
             else robot.intakeSystem.stopIntake();
-            // Feed the transfer whenever the intake is drawing game pieces inward.
-            robot.intakeSystem.setTransferRunning(intakeIn && !intakeOut);
-            // Gamepad 2 right trigger moves the positional loader servo from rest to active.
-            robot.intakeSystem.setLoaderPosition(Intake.LOADER_REST_POSITION
-                    + (Intake.LOADER_ACTIVE_POSITION - Intake.LOADER_REST_POSITION)
-                    * gamepad2.right_trigger);
+            // Gamepad 1 right trigger operates the transfer independently of the intake.
+            boolean transferActive = gamepad1.right_trigger > DEAD_BAND;
+            robot.intakeSystem.setTransferRunning(transferActive);
+            // Gamepad 2 B toggles the positional loader between rest and active positions.
+            if (gamepad2.b && !prevLoaderB2) {
+                loaderActive = !loaderActive;
+                robot.loaderSystem.setPosition(loaderActive
+                        ? Loader.ACTIVE_POSITION : Loader.REST_POSITION);
+            }
+            prevLoaderB2 = gamepad2.b;
             if (gamepad1.a && !prevA) { ramp = !ramp; robot.setFlowerRampDeployed(ramp); } prevA = gamepad1.a;
             if (gamepad1.b && !prevB) robot.setPose(0, 0, 0); prevB = gamepad1.b;
+            if (gamepad1.y && !prevY1) {
+                reversed = !reversed;
+                robot.intakeSystem.setReversed(reversed);
+                if (robot.shooter != null) robot.shooter.setReversed(reversed);
+            }
+            prevY1 = gamepad1.y;
             if (gamepad2.dpad_up && !prevUp) targetRpm += RPM_STEP;
             if (gamepad2.dpad_down && !prevDown) targetRpm = Math.max(0, targetRpm - RPM_STEP);
             prevUp = gamepad2.dpad_up; prevDown = gamepad2.dpad_down;
-            if (gamepad2.y && !prevY) { auto = !auto; turretHold = robot.turretSystem.getCurrentPosition(); } prevY = gamepad2.y;
+            if (gamepad2.y && !prevY2) { auto = !auto; turretHold = robot.turretSystem.getCurrentPosition(); } prevY2 = gamepad2.y;
             if (gamepad2.dpad_left) { robot.turretSystem.rotateLeft(); turretHold = robot.turretSystem.getCurrentPosition(); }
             else if (gamepad2.dpad_right) { robot.turretSystem.rotateRight(); turretHold = robot.turretSystem.getCurrentPosition(); }
             else if (auto) holdTurret(); else robot.turretSystem.stopTurret();
@@ -63,16 +72,20 @@ public abstract class CompetitionTeleOpBase extends LinearOpMode {
             }
             telemetry.addData("Odom reset G1 B", "X %.1f Y %.1f", robot.getFieldX(), robot.getFieldY());
             telemetry.addData("Shooter G2 A / D-pad", "%.0f RPM", targetRpm);
-            telemetry.addData("Loader G2 RT", "position %.2f", robot.intakeSystem.getLoaderPosition());
+            telemetry.addData("Loader G2 B", robot.loaderSystem.isAvailable()
+                    ? String.format("%s, position %.2f", loaderActive ? "ACTIVE" : "REST",
+                    robot.loaderSystem.getPosition())
+                    : "Servo 'loader' not found in Robot Configuration");
             telemetry.addData("Transfer", robot.intakeSystem.hasTransferMotor()
-                    ? (intakeIn && !intakeOut ? "RUNNING with intake-in" : "stopped")
+                    ? (transferActive ? "RUNNING" : "stopped")
                     : "motor 'transfer' not found in Robot Configuration");
+            telemetry.addData("G1 Y reverse", reversed ? "ON" : "OFF");
             telemetry.addData("Turret", robot.turretSystem.isAvailable()
                     ? String.format("power %.2f", robot.turretSystem.getPower())
                     : "motor 'turret' not found in Robot Configuration");
             telemetry.addData("Automatic G2 Y", auto ? "ON" : "OFF"); telemetry.update();
         }
-        robot.drive(0, 0, 0); robot.intakeSystem.stopIntake(); robot.intakeSystem.setTransferRunning(false); robot.intakeSystem.setLoaderPosition(Intake.LOADER_REST_POSITION); if (robot.shooter != null) robot.shooter.stop(); robot.turretSystem.stopTurret(); robot.close();
+        robot.drive(0, 0, 0); robot.intakeSystem.stopIntake(); robot.intakeSystem.setTransferRunning(false); robot.loaderSystem.setPosition(Loader.REST_POSITION); if (robot.shooter != null) robot.shooter.stop(); robot.turretSystem.stopTurret(); robot.close();
     }
     private void holdTurret() { int error = turretHold - robot.turretSystem.getCurrentPosition(); robot.turretSystem.setPower(Math.abs(error) < 8 ? 0 : Math.max(-HOLD_MAX, Math.min(HOLD_MAX, error * HOLD_KP))); }
     private static double dead(double value) { return Math.abs(value) < DEAD_BAND ? 0 : value; }

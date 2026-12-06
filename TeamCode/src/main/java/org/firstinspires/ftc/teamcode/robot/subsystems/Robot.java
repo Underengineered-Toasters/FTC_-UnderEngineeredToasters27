@@ -18,6 +18,7 @@ import java.util.List;
 public class Robot {
 
     public Intake intakeSystem = new Intake();
+    public Loader loaderSystem = new Loader();
 
     // Dual shooter motor subsystems
 
@@ -99,6 +100,7 @@ public class Robot {
         // device never stops the drivetrain + odometry OpModes from starting.
         shooter = ShooterSubsystem.tryCreateServoShooter(hardwareMap);
         try { intakeSystem.init(hardwareMap); }  catch (Exception e) { }
+        try { loaderSystem.init(hardwareMap); } catch (Exception e) { }
         try { turretSystem.init(hardwareMap); }  catch (Exception e) { }
 
         try {

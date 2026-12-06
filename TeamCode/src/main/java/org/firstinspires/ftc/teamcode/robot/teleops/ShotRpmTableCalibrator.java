@@ -11,6 +11,7 @@ import com.qualcomm.robotcore.util.RobotLog;
 
 import org.firstinspires.ftc.teamcode.robot.subsystems.ShooterSubsystem;
 import org.firstinspires.ftc.teamcode.robot.subsystems.Intake;
+import org.firstinspires.ftc.teamcode.robot.subsystems.Loader;
 import org.firstinspires.ftc.teamcode.robot.subsystems.RpmPowerLookupTable;
 
 import java.util.ArrayList;
@@ -84,10 +85,12 @@ public class ShotRpmTableCalibrator extends LinearOpMode {
 
         ElapsedTime loopTimer = new ElapsedTime();
         Intake intake = new Intake();
+        Loader loader = new Loader();
 
         try {
             shooter.stop();
             intake.init(hardwareMap);
+            loader.init(hardwareMap);
             telemetry.addLine("Gamepad 1: A selects lower RPM, B selects higher RPM");
             telemetry.addLine("Left bumper stops shooter and feed");
             telemetry.addLine("X records RPM, Y shows recorded samples");
@@ -120,7 +123,7 @@ public class ShotRpmTableCalibrator extends LinearOpMode {
                 } else {
                     loader_on_standby = true;
                 }
-                intake.updateLoaderPower(shoot, loader_on_standby);
+                loader.update(shoot, loader_on_standby);
                 lastFeedforwardPower = Range.clip(
                         FF_TABLE.interpolatePower(targetRpm, 0.0), 0.0, 1.0);
 
