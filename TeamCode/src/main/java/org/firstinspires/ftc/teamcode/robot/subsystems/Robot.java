@@ -29,9 +29,9 @@ public class Robot {
     public Servo flowerRampServo2;
     public TouchSensor flowerTouchSensor;
     // Arm Going back to initial position
-    public static final double FLOWER_RAMP_RETRACTED = 0.00;
+    public static volatile double FLOWER_RAMP_RETRACTED = 0.00;
     // Arm needs to be go down to pick the ball from the flower
-    public static final double FLOWER_RAMP_DEPLOYED = 0.61;
+    public static volatile double FLOWER_RAMP_DEPLOYED = 0.61;
     public static final double MATCH_LOADER_DOWN_110 = FLOWER_RAMP_DEPLOYED;
 
     public AprilTagVision vision = new AprilTagVision();
@@ -111,8 +111,7 @@ public class Robot {
             flowerRampServo1 = hardwareMap.tryGet(Servo.class, "flowerRamp1");
             flowerRampServo2 = hardwareMap.tryGet(Servo.class, "flowerRamp2");
             if (flowerRampServo1 != null && flowerRampServo2 != null) {
-                flowerRampServo1.setPosition(FLOWER_RAMP_RETRACTED);
-                flowerRampServo2.setPosition(-FLOWER_RAMP_RETRACTED);
+                setFlowerRampPosition(FLOWER_RAMP_RETRACTED);
             } else {
                 flowerRampServo1 = null;
                 flowerRampServo2 = null;
@@ -297,14 +296,17 @@ public class Robot {
 
     /** Deploys/retracts the flower ramp. */
     public void setFlowerRampDeployed(boolean deployed) {
-        if (flowerRampServo1 != null && flowerRampServo2 != null) {
-            if (deployed && isMatchLoaderTouchPressed()) {
-                flowerRampServo1.setPosition(FLOWER_RAMP_RETRACTED);
-                flowerRampServo2.setPosition(-FLOWER_RAMP_RETRACTED);
-            } else {
-                flowerRampServo1.setPosition(deployed ? FLOWER_RAMP_DEPLOYED : FLOWER_RAMP_RETRACTED);
-                flowerRampServo2.setPosition(-(deployed ? FLOWER_RAMP_DEPLOYED : FLOWER_RAMP_RETRACTED));
-            }
+        if (deployed && isMatchLoaderTouchPressed()) {
+            setFlowerRampPosition((FLOWER_RAMP_RETRACTED));
+        } else {
+            setFlowerRampPosition(deployed ? FLOWER_RAMP_DEPLOYED : FLOWER_RAMP_RETRACTED);
+        }
+    }
+
+    private void setFlowerRampPosition(double position) {
+        if (flowerRampServo1 != null) {
+            flowerRampServo1.setPosition(position);
+            flowerRampServo2.setPosition(-position);
         }
     }
 
@@ -320,8 +322,7 @@ public class Robot {
         // If match loader is down and touches the sensor, automatically halt/retract to protect servo
         if (isMatchLoaderTouchPressed()) {
             if (flowerRampServo1 != null && flowerRampServo1.getPosition() > 0.1) {
-                flowerRampServo1.setPosition(FLOWER_RAMP_RETRACTED);
-                flowerRampServo2.setPosition(-FLOWER_RAMP_RETRACTED);
+                setFlowerRampPosition(FLOWER_RAMP_RETRACTED);
             }
         }
     }
