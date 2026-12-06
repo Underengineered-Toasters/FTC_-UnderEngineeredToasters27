@@ -4,7 +4,7 @@ import com.acmerobotics.dashboard.FtcDashboard;
 import com.acmerobotics.dashboard.config.Config;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.HardwareMap;
-import com.qualcomm.robotcore.hardware.CRServo;
+import com.qualcomm.robotcore.hardware.Servo;
 import com.acmerobotics.dashboard.telemetry.MultipleTelemetry;
 import org.firstinspires.ftc.robotcore.external.Telemetry;
 
@@ -15,6 +15,8 @@ public class Intake {
     public static volatile double LOADER_POWER = -.8;
     public static volatile double LOADER_POWER_STANDBY = .8;
     public static volatile double LOADER_POWER_REST = 0.0;
+    public static volatile double LOADER_REST_POSITION = 0.0;
+    public static volatile double LOADER_ACTIVE_POSITION = 1.0;
 
     // =========================
     // Intake Power Constants
@@ -29,9 +31,9 @@ public class Intake {
     private DcMotor intakeMotor;
     private DcMotor transferMotor;
 
-    private CRServo loaderServo;
+    private Servo loaderServo;
 
-    private double loaderPower = 0.0;
+    private double loaderPosition = LOADER_REST_POSITION;
     private Telemetry telem;
 
     // =========================
@@ -56,9 +58,9 @@ public class Intake {
         intakeMotor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         intakeMotor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
 
-        loaderServo = hardwareMap.get(CRServo.class, "loader");
-        loaderPower = 0.0;
-        loaderServo.setPower(loaderPower);
+        loaderServo = hardwareMap.tryGet(Servo.class, "loader");
+        loaderPosition = LOADER_REST_POSITION;
+        if (loaderServo != null) loaderServo.setPosition(loaderPosition);
         stopIntake();
     }
 
@@ -87,33 +89,42 @@ public class Intake {
         setPower(INTAKE_STOP);
     }
 
-    /** Updates continuous loader power; LOADER_POWER_DELTA ramps power per second. */
+    /** Direct positional-servo control for the competition teleop trigger. */
+    public void setLoaderPosition(double position) {
+        loaderPosition = Math.max(0.0, Math.min(1.0, position));
+        if (loaderServo != null) loaderServo.setPosition(loaderPosition);
+    }
+
+    public void setLoaderPower(double power) {
+        double amount = Math.max(0.0, Math.min(1.0, Math.abs(power)));
+        setLoaderPosition(LOADER_REST_POSITION
+                + (LOADER_ACTIVE_POSITION - LOADER_REST_POSITION) * amount);
+    }
+
+    public double getLoaderPosition() {
+        return loaderPosition;
+    }
+
+    /** Compatibility helper for autonomous callers; maps the shoot states to servo positions. */
     public void updateLoaderPower(boolean shoot, boolean standby) {
         if (loaderServo == null) {
-            telem.addData("Loader status", "CRServo 'loader' not found");
+            telem.addData("Loader status", "Servo 'loader' not found");
             telem.update();
             return;
         }
         if (!OVERRIDE_ENABLED) {
-            loaderPower = 0.0;
-            loaderServo.setPower(loaderPower);
+            setLoaderPosition(LOADER_REST_POSITION);
             telem.addData("Loader status", "Override disabled; stopped");
-            telem.addData("Loader power applied", "%.3f", loaderPower);
+            telem.addData("Loader position", "%.3f", loaderPosition);
             telem.update();
             return;
         }
         telem.addData("Loader status", "Override enabled");
-
-        double requestedPower = Double.isFinite(LOADER_POWER) ? LOADER_POWER : 0.0;
-        double requestedPowerStandby = Double.isFinite(LOADER_POWER) ? LOADER_POWER_STANDBY : 0.0;
-        double requestedPowerRest = Double.isFinite(LOADER_POWER) ? LOADER_POWER_REST : 0.0;
-        loaderPower = shoot && standby ? requestedPowerStandby : shoot ? requestedPower : requestedPowerRest;
-        loaderPower = Math.max(-1.0, Math.min(1.0, loaderPower));
-
-        telem.addData("Loader power target", "%.3f", requestedPower);
+        double requested = shoot && standby ? LOADER_POWER_STANDBY : shoot ? LOADER_POWER : LOADER_POWER_REST;
+        setLoaderPower(requested);
+        telem.addData("Loader position", "%.3f", loaderPosition);
         telem.addData("shoot", "%d", shoot ? 1 : 0);
         telem.addData("standby", "%d", standby ? 1 : 0);
-        loaderServo.setPower(loaderPower);
         telem.update();
     }
 
@@ -122,6 +133,10 @@ public class Intake {
         if (transferMotor != null) {
             transferMotor.setPower(running ? TRANSFER_POWER : 0.0);
         }
+    }
+
+    public boolean hasTransferMotor() {
+        return transferMotor != null;
     }
 
     // =========================

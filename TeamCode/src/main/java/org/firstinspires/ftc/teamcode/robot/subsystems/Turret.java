@@ -14,7 +14,7 @@ public class Turret {
     private DcMotor turretMotor;
     private TouchSensor limitSwitch;
 
-    public static final double TURRET_SPEED = 0.40;
+    public static final double TURRET_SPEED = 0.75;
 
     public void init(HardwareMap hardwareMap) {
         try {
@@ -77,5 +77,9 @@ public class Turret {
 
     public double getPower() {
         return turretMotor != null ? turretMotor.getPower() : 0.0;
+    }
+
+    public boolean isAvailable() {
+        return turretMotor != null;
     }
 }

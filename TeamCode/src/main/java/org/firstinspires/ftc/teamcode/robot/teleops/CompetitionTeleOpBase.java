@@ -3,6 +3,7 @@ package org.firstinspires.ftc.teamcode.robot.teleops;
 import com.acmerobotics.dashboard.FtcDashboard;
 import com.acmerobotics.dashboard.telemetry.MultipleTelemetry;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
+import org.firstinspires.ftc.teamcode.robot.subsystems.Intake;
 import org.firstinspires.ftc.teamcode.robot.subsystems.Robot;
 
 /** Shared two-controller competition mapping; only Red/Blue subclasses are selectable. */
@@ -32,9 +33,17 @@ public abstract class CompetitionTeleOpBase extends LinearOpMode {
             robot.drive(forward, strafe, turn);
             telemetry.addData("Drive", "Fwd: %.2f, strafe: %.2f, turn: %.2f", forward, strafe, turn);
 
-            if (gamepad1.left_trigger > DEAD_BAND && gamepad1.right_trigger <= DEAD_BAND) robot.intakeSystem.intakeOut();
-            else if (gamepad1.right_trigger > DEAD_BAND && gamepad1.left_trigger <= DEAD_BAND) robot.intakeSystem.intakeIn();
+            boolean intakeOut = gamepad1.left_trigger > DEAD_BAND;
+            boolean intakeIn = gamepad1.right_trigger > DEAD_BAND;
+            if (intakeOut && !intakeIn) robot.intakeSystem.intakeOut();
+            else if (intakeIn && !intakeOut) robot.intakeSystem.intakeIn();
             else robot.intakeSystem.stopIntake();
+            // Feed the transfer whenever the intake is drawing game pieces inward.
+            robot.intakeSystem.setTransferRunning(intakeIn && !intakeOut);
+            // Gamepad 2 right trigger moves the positional loader servo from rest to active.
+            robot.intakeSystem.setLoaderPosition(Intake.LOADER_REST_POSITION
+                    + (Intake.LOADER_ACTIVE_POSITION - Intake.LOADER_REST_POSITION)
+                    * gamepad2.right_trigger);
             if (gamepad1.a && !prevA) { ramp = !ramp; robot.setFlowerRampDeployed(ramp); } prevA = gamepad1.a;
             if (gamepad1.b && !prevB) robot.setPose(0, 0, 0); prevB = gamepad1.b;
             if (gamepad2.dpad_up && !prevUp) targetRpm += RPM_STEP;
@@ -54,9 +63,16 @@ public abstract class CompetitionTeleOpBase extends LinearOpMode {
             }
             telemetry.addData("Odom reset G1 B", "X %.1f Y %.1f", robot.getFieldX(), robot.getFieldY());
             telemetry.addData("Shooter G2 A / D-pad", "%.0f RPM", targetRpm);
+            telemetry.addData("Loader G2 RT", "position %.2f", robot.intakeSystem.getLoaderPosition());
+            telemetry.addData("Transfer", robot.intakeSystem.hasTransferMotor()
+                    ? (intakeIn && !intakeOut ? "RUNNING with intake-in" : "stopped")
+                    : "motor 'transfer' not found in Robot Configuration");
+            telemetry.addData("Turret", robot.turretSystem.isAvailable()
+                    ? String.format("power %.2f", robot.turretSystem.getPower())
+                    : "motor 'turret' not found in Robot Configuration");
             telemetry.addData("Automatic G2 Y", auto ? "ON" : "OFF"); telemetry.update();
         }
-        robot.drive(0, 0, 0); robot.intakeSystem.stopIntake(); if (robot.shooter != null) robot.shooter.stop(); robot.turretSystem.stopTurret(); robot.close();
+        robot.drive(0, 0, 0); robot.intakeSystem.stopIntake(); robot.intakeSystem.setTransferRunning(false); robot.intakeSystem.setLoaderPosition(Intake.LOADER_REST_POSITION); if (robot.shooter != null) robot.shooter.stop(); robot.turretSystem.stopTurret(); robot.close();
     }
     private void holdTurret() { int error = turretHold - robot.turretSystem.getCurrentPosition(); robot.turretSystem.setPower(Math.abs(error) < 8 ? 0 : Math.max(-HOLD_MAX, Math.min(HOLD_MAX, error * HOLD_KP))); }
     private static double dead(double value) { return Math.abs(value) < DEAD_BAND ? 0 : value; }
