@@ -74,11 +74,11 @@ public class ShooterTeleOp extends LinearOpMode {
                 shooter.update();
             } else if (forwardRequested) {
                 // Right Trigger: Both motors spin FORWARD at 100% max speed
-                shooter1System.spinForwardMaxSpeed();
+                shooter1System.forceFinalRpm();
 
             } else if (reverseRequested) {
                 // Left Trigger: Both motors spin REVERSE at 100% max speed
-                shooter1System.spinReverseMaxSpeed();
+                shooter1System.forceFinalRpm();
 
             } else {
                 // Stop both flywheel motors

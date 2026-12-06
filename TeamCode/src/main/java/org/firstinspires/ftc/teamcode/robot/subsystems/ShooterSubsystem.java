@@ -12,6 +12,8 @@ import java.util.function.DoubleSupplier;
 /**
  * Closed-loop PID + feedforward-table shooter subsystem driven through a CRServo port
  * with optional hub encoder velocity feedback.
+ *
+ * The shooter subsystem calculates the proper power to reach the requested RPM
  */
 @Config
 public final class ShooterSubsystem {
@@ -21,7 +23,6 @@ public final class ShooterSubsystem {
     public static double kP = 0.0002;
     public static double kI = 0.0;
     public static double kD = 0.0;
-    public static double INTEGRAL_LIMIT = 500.0;
 
     public static volatile double MAX_I_ACCUM = 2000.0;
 
@@ -32,7 +33,7 @@ public final class ShooterSubsystem {
             new RpmPowerLookupTable.Entry(2800, 0.594),
             new RpmPowerLookupTable.Entry(3000, 0.631)));
     // Experiment 3 table: sorted ascending by distance -> { distance, winningTargetRPM }
-    public static double[][] DISTANCE_RPM_TABLE = {
+    private static final double[][] DISTANCE_RPM_TABLE = {
             { 24.0, 2200.0 },
             { 48.0, 2800.0 },
             { 72.0, 3450.0 }
@@ -105,8 +106,12 @@ public final class ShooterSubsystem {
         return targetRPM;
     }
     public void update(){
-        double power = calculatePower(loopTimer, targetRPM);
+        double power = calculatePower(loopTimer.seconds(), targetRPM);
         loopTimer.reset();
+        setOpenLoopPower(power);
+    }
+    public void forceFinalRpm() {
+        double power = calculatePower(999.0, targetRPM);
         setOpenLoopPower(power);
     }
     /** Runs one closed-loop control step using FEED_FORWARD_TABLE + PID. */
@@ -166,20 +171,12 @@ public final class ShooterSubsystem {
 
     /** Drives the shooter servo at a clamped open-loop power, clearing closed-loop target. */
     public void setOpenLoopPower(double power) {
-        double clamped = Double.isFinite(power) ? Math.max(-1.0, Math.min(1.0, power)) : 0.0;
+        double clamped = clamp01(power);
         targetRPM = 0.0;
         integralSum = 0.0;
         masterServo.setPower(-clamped);
     }
 
-    // Obsolete, kept for backward compatibility
-    public void spinForwardMaxSpeed() {
-        setOpenLoopPower(1.0);
-    }
-    // Obsolete, kept for backward compatibility
-    public void spinReverseMaxSpeed() {
-        setOpenLoopPower(-1.0);
-    }
     public void stop() {
         targetRPM = 0.0;
         integralSum = 0.0;
@@ -202,9 +199,8 @@ public final class ShooterSubsystem {
     }
 
     private double lastMeasuredRpm = Double.NaN;
-    private double calculatePower(ElapsedTime loopTimer, double targetRpm){
-        double dt = Math.max(loopTimer.seconds(), 1e-4);
-        loopTimer.reset();
+    private double calculatePower(double elapsedSeconds, double targetRpm){
+        double dt = Math.max(elapsedSeconds, 1e-4);
 
         double measuredRpm = getPrimaryRPM();
         double feedforwardPower = Range.clip(

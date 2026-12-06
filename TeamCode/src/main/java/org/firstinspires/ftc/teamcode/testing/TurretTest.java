@@ -48,9 +48,9 @@ public class TurretTest extends LinearOpMode {
 
                 if (gamepad1.left_trigger > 0.05) {
                     if (shooterReversed) {
-                        shooter.spinReverseMaxSpeed();
+                        shooter.forceFinalRpm();
                     } else {
-                        shooter.spinForwardMaxSpeed();
+                        shooter.forceFinalRpm();
                     }
                 } else {
                     shooter.stop();
