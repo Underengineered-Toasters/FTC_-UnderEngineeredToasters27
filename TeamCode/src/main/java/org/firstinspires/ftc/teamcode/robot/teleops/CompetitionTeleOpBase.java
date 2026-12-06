@@ -23,9 +23,12 @@ public abstract class CompetitionTeleOpBase extends LinearOpMode {
         while (opModeIsActive()) {
             // Remapped from on-robot testing: with this wiring/config, Robot.drive's "forward" input turns
             // right, its "turn" input drives forward, and its "strafe" input is mirrored.
-            double forward = dead(gamepad1.right_stick_x);
-            double strafe = dead(-gamepad1.left_stick_x);
-            double turn = dead(-gamepad1.left_stick_y);
+            double turn_wrong = dead(gamepad1.right_stick_x);
+            double strafe = dead(gamepad1.left_stick_x);
+            double forward_wrong = dead(-gamepad1.left_stick_y);
+            // For some reason we are not comprehending, we have to switch forward and turn.
+            double forward = turn_wrong;
+            double turn = forward_wrong;
             robot.drive(forward, strafe, turn);
             telemetry.addData("Drive", "Fwd: %.2f, strafe: %.2f, turn: %.2f", forward, strafe, turn);
 
