@@ -14,7 +14,9 @@ public abstract class CompetitionTeleOpBase extends LinearOpMode {
 
     @Override public final void runOpMode() {
         robot.init(hardwareMap); turretHold = robot.turretSystem.getCurrentPosition();
-        telemetry.addLine(alliance() + " competition controls ready"); telemetry.update(); waitForStart();
+        telemetry.addLine(alliance() + " competition controls ready");
+        telemetry.addLine("Drive build: FL FWD, FR REV, BL REV, BR FWD"); // proves which code is deployed
+        telemetry.update(); waitForStart();
         while (opModeIsActive()) {
             robot.drive(dead(-gamepad1.left_stick_y), dead(gamepad1.left_stick_x), dead(-gamepad1.right_stick_x));
             if (gamepad1.left_trigger > DEAD_BAND && gamepad1.right_trigger <= DEAD_BAND) robot.intakeSystem.intakeOut();
