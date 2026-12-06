@@ -7,6 +7,8 @@ import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.hardware.IMU;
 import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.robotcore.hardware.TouchSensor;
+
+import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 import org.firstinspires.ftc.teamcode.robot.teleops.AprilTagVision;
 import org.firstinspires.ftc.vision.apriltag.AprilTagDetection;
@@ -90,7 +92,7 @@ public class Robot {
     public Robot() {
     }
 
-    public void init(HardwareMap hardwareMap) {
+    public void init(HardwareMap hardwareMap, Telemetry telemetry) {
         initDriveAndOdometry(hardwareMap);
 
         initMatchLoader(hardwareMap);
@@ -100,7 +102,9 @@ public class Robot {
         // device never stops the drivetrain + odometry OpModes from starting.
         shooter = ShooterSubsystem.tryCreateServoShooter(hardwareMap);
         try { intakeSystem.init(hardwareMap); }  catch (Exception e) { }
-        try { loaderSystem.init(hardwareMap); } catch (Exception e) { }
+        try { loaderSystem.init(hardwareMap, telemetry); } catch (Exception e) {
+            telemetry.addData("Loader issue:", e.getMessage());
+        }
         try { turretSystem.init(hardwareMap); }  catch (Exception e) { }
 
         try {

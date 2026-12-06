@@ -66,7 +66,7 @@ public class RobotIncrementalShooterTeleOp extends LinearOpMode {
     @Override
     public void runOpMode() {
 
-        robot.init(hardwareMap);
+        robot.init(hardwareMap, telemetry);
         boolean servoShooters = (hardwareMap.tryGet(CRServo.class, "shooter1") != null
                 || hardwareMap.tryGet(CRServo.class, "shooter") != null)
                 && hardwareMap.tryGet(CRServo.class, "shooter2") != null;

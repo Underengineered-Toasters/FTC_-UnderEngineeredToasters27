@@ -17,7 +17,7 @@ public abstract class CompetitionTeleOpBase extends LinearOpMode {
 
     @Override public final void runOpMode() {
         telemetry = new MultipleTelemetry(telemetry, FtcDashboard.getInstance().getTelemetry());
-        robot.init(hardwareMap); turretHold = robot.turretSystem.getCurrentPosition();
+        robot.init(hardwareMap, telemetry); turretHold = robot.turretSystem.getCurrentPosition();
         telemetry.addLine(alliance() + " competition controls ready");
         telemetry.addLine("Drive build: FL FWD, FR REV, BL REV, BR FWD + stick remap v2"); // proves which code is deployed
         telemetry.update(); waitForStart();
@@ -43,7 +43,7 @@ public abstract class CompetitionTeleOpBase extends LinearOpMode {
             // Gamepad 2 B toggles the positional loader between rest and active positions.
             if (gamepad2.b && !prevLoaderB2) {
                 loaderActive = !loaderActive;
-                robot.loaderSystem.setPosition(loaderActive
+                robot.loaderSystem.setPower(loaderActive
                         ? Loader.ACTIVE_POSITION : Loader.REST_POSITION);
             }
             prevLoaderB2 = gamepad2.b;
@@ -85,7 +85,7 @@ public abstract class CompetitionTeleOpBase extends LinearOpMode {
                     : "motor 'turret' not found in Robot Configuration");
             telemetry.addData("Automatic G2 Y", auto ? "ON" : "OFF"); telemetry.update();
         }
-        robot.drive(0, 0, 0); robot.intakeSystem.stopIntake(); robot.intakeSystem.setTransferRunning(false); robot.loaderSystem.setPosition(Loader.REST_POSITION); if (robot.shooter != null) robot.shooter.stop(); robot.turretSystem.stopTurret(); robot.close();
+        robot.drive(0, 0, 0); robot.intakeSystem.stopIntake(); robot.intakeSystem.setTransferRunning(false); robot.loaderSystem.setPower(Loader.REST_POSITION); if (robot.shooter != null) robot.shooter.stop(); robot.turretSystem.stopTurret(); robot.close();
     }
     private void holdTurret() { int error = turretHold - robot.turretSystem.getCurrentPosition(); robot.turretSystem.setPower(Math.abs(error) < 8 ? 0 : Math.max(-HOLD_MAX, Math.min(HOLD_MAX, error * HOLD_KP))); }
     private static double dead(double value) { return Math.abs(value) < DEAD_BAND ? 0 : value; }
