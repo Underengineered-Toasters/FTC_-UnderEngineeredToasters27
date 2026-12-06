@@ -21,7 +21,11 @@ public abstract class CompetitionTeleOpBase extends LinearOpMode {
         telemetry.addLine("Drive build: FL FWD, FR REV, BL REV, BR FWD"); // proves which code is deployed
         telemetry.update(); waitForStart();
         while (opModeIsActive()) {
-            robot.drive(dead(-gamepad1.left_stick_y), dead(gamepad1.left_stick_x), dead(-gamepad1.right_stick_x));
+            double forward = dead(-gamepad1.left_stick_y);
+            double strafe = dead(gamepad1.left_stick_x);
+            double turn = dead(-gamepad1.right_stick_x);
+            robot.drive(forward, strafe, turn);
+            telemetry.addData("Drive", "Fwd: %.2f, strafe: %.2f, turn: %.2f", forward, strafe, turn);
             if (gamepad1.left_trigger > DEAD_BAND && gamepad1.right_trigger <= DEAD_BAND) robot.intakeSystem.intakeOut();
             else if (gamepad1.right_trigger > DEAD_BAND && gamepad1.left_trigger <= DEAD_BAND) robot.intakeSystem.intakeIn();
             else robot.intakeSystem.stopIntake();
