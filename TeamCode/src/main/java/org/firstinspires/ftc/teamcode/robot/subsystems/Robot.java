@@ -25,7 +25,8 @@ public class Robot {
     public Turret turretSystem = new Turret(); // Motor ("turret") & Limit Switch ("mag")
 
     // Flower ramp servo ("flowerRamp"). "matchLoader" remains a fallback configuration name.
-    public Servo flowerRampServo;
+    public Servo flowerRampServo1;
+    public Servo flowerRampServo2;
     public TouchSensor flowerTouchSensor;
     // Arm Going back to initial position
     public static final double FLOWER_RAMP_RETRACTED = 0.00;
@@ -107,13 +108,18 @@ public class Robot {
     /** Initializes the optional match-loader servo and its limit switch. */
     public void initMatchLoader(HardwareMap hardwareMap) {
         try {
-            flowerRampServo = hardwareMap.tryGet(Servo.class, "flowerRamp");
-            if (flowerRampServo == null) flowerRampServo = hardwareMap.tryGet(Servo.class, "matchLoader");
-            if (flowerRampServo != null) {
-                flowerRampServo.setPosition(FLOWER_RAMP_RETRACTED);
+            flowerRampServo1 = hardwareMap.tryGet(Servo.class, "flowerRamp1");
+            flowerRampServo2 = hardwareMap.tryGet(Servo.class, "flowerRamp2");
+            if (flowerRampServo1 != null && flowerRampServo2 != null) {
+                flowerRampServo1.setPosition(FLOWER_RAMP_RETRACTED);
+                flowerRampServo2.setPosition(-FLOWER_RAMP_RETRACTED);
+            } else {
+                flowerRampServo1 = null;
+                flowerRampServo2 = null;
             }
         } catch (Exception e) {
-            flowerRampServo = null;
+            flowerRampServo1 = null;
+            flowerRampServo2 = null;
         }
 
         try {
@@ -291,11 +297,13 @@ public class Robot {
 
     /** Deploys/retracts the flower ramp. */
     public void setFlowerRampDeployed(boolean deployed) {
-        if (flowerRampServo != null) {
+        if (flowerRampServo1 != null && flowerRampServo2 != null) {
             if (deployed && isMatchLoaderTouchPressed()) {
-                flowerRampServo.setPosition(FLOWER_RAMP_RETRACTED);
+                flowerRampServo1.setPosition(FLOWER_RAMP_RETRACTED);
+                flowerRampServo2.setPosition(-FLOWER_RAMP_RETRACTED);
             } else {
-                flowerRampServo.setPosition(deployed ? FLOWER_RAMP_DEPLOYED : FLOWER_RAMP_RETRACTED);
+                flowerRampServo1.setPosition(deployed ? FLOWER_RAMP_DEPLOYED : FLOWER_RAMP_RETRACTED);
+                flowerRampServo2.setPosition(-(deployed ? FLOWER_RAMP_DEPLOYED : FLOWER_RAMP_RETRACTED));
             }
         }
     }
@@ -305,14 +313,15 @@ public class Robot {
     }
 
     public double getMatchLoaderPosition() {
-        return flowerRampServo != null ? flowerRampServo.getPosition() : Double.NaN;
+        return flowerRampServo1 != null ? flowerRampServo1.getPosition() : Double.NaN;
     }
 
     public void update() {
         // If match loader is down and touches the sensor, automatically halt/retract to protect servo
         if (isMatchLoaderTouchPressed()) {
-            if (flowerRampServo != null && flowerRampServo.getPosition() > 0.1) {
-                flowerRampServo.setPosition(FLOWER_RAMP_RETRACTED);
+            if (flowerRampServo1 != null && flowerRampServo1.getPosition() > 0.1) {
+                flowerRampServo1.setPosition(FLOWER_RAMP_RETRACTED);
+                flowerRampServo2.setPosition(-FLOWER_RAMP_RETRACTED);
             }
         }
     }

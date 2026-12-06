@@ -43,7 +43,7 @@ public class DualShooterTestTeleOp extends LinearOpMode {
         Robot robot = new Robot();
         robot.initDriveAndOdometry(hardwareMap);
         robot.initMatchLoader(hardwareMap);
-        boolean feederAvailable = robot.flowerRampServo != null;
+        boolean feederAvailable = robot.flowerRampServo1 != null;
 
         EncoderDualShooterSubsystem shooter =
                 new EncoderDualShooterSubsystem(hardwareMap, "shooter1", "shooter2");
