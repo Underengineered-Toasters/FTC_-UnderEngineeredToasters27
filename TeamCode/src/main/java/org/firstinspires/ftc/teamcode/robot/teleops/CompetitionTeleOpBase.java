@@ -18,10 +18,12 @@ public abstract class CompetitionTeleOpBase extends LinearOpMode {
         telemetry = new MultipleTelemetry(telemetry, FtcDashboard.getInstance().getTelemetry());
         robot.init(hardwareMap); turretHold = robot.turretSystem.getCurrentPosition();
         telemetry.addLine(alliance() + " competition controls ready");
-        telemetry.addLine("Drive build: FL FWD, FR REV, BL REV, BR FWD"); // proves which code is deployed
+        telemetry.addLine("Drive build: FL FWD, FR REV, BL REV, BR FWD + stick remap v2"); // proves which code is deployed
         telemetry.update(); waitForStart();
         while (opModeIsActive()) {
-            robot.drive(dead(-gamepad1.left_stick_y), dead(gamepad1.left_stick_x), dead(-gamepad1.right_stick_x));
+            // Remapped from on-robot testing: with this wiring/config, Robot.drive's "forward" input turns
+            // right, its "turn" input drives forward, and its "strafe" input is mirrored.
+            robot.drive(dead(gamepad1.right_stick_x), dead(-gamepad1.left_stick_x), dead(-gamepad1.left_stick_y));
             if (gamepad1.left_trigger > DEAD_BAND && gamepad1.right_trigger <= DEAD_BAND) robot.intakeSystem.intakeOut();
             else if (gamepad1.right_trigger > DEAD_BAND && gamepad1.left_trigger <= DEAD_BAND) robot.intakeSystem.intakeIn();
             else robot.intakeSystem.stopIntake();
