@@ -133,13 +133,12 @@ public class Robot {
         backLeftDrive = hardwareMap.get(DcMotor.class, "backleft");
         backRightDrive = hardwareMap.get(DcMotor.class, "backright");
 
-        // Left-side motors were inverted: forward stick spun the robot and the turn stick
-        // drove it forward/back, while strafe commands cancelled out. Flipping the left side
-        // makes left stick = forward/back/strafe and right stick = turn.
+        // Directions for the corrected Control Hub configuration, where each name is the
+        // physical wheel it drives. Keep in sync with pedro/Constants.java.
         frontLeftDrive.setDirection(DcMotor.Direction.FORWARD);
-        frontRightDrive.setDirection(DcMotor.Direction.FORWARD);
+        frontRightDrive.setDirection(DcMotor.Direction.REVERSE);
         backLeftDrive.setDirection(DcMotor.Direction.REVERSE);
-        backRightDrive.setDirection(DcMotor.Direction.REVERSE);
+        backRightDrive.setDirection(DcMotor.Direction.FORWARD);
 
         for (DcMotor motor : new DcMotor[]{frontLeftDrive, frontRightDrive, backLeftDrive, backRightDrive}) {
             motor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
