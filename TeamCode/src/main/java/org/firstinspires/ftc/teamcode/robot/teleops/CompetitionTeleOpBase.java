@@ -1,5 +1,7 @@
 package org.firstinspires.ftc.teamcode.robot.teleops;
 
+import com.acmerobotics.dashboard.FtcDashboard;
+import com.acmerobotics.dashboard.telemetry.MultipleTelemetry;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import org.firstinspires.ftc.teamcode.robot.subsystems.Robot;
 
@@ -13,6 +15,7 @@ public abstract class CompetitionTeleOpBase extends LinearOpMode {
     protected abstract String alliance();
 
     @Override public final void runOpMode() {
+        telemetry = new MultipleTelemetry(telemetry, FtcDashboard.getInstance().getTelemetry());
         robot.init(hardwareMap); turretHold = robot.turretSystem.getCurrentPosition();
         telemetry.addLine(alliance() + " competition controls ready");
         telemetry.addLine("Drive build: FL FWD, FR REV, BL REV, BR FWD"); // proves which code is deployed
