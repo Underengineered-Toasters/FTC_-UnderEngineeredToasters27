@@ -14,7 +14,6 @@ import static com.pedropathing.ivy.groups.Groups.sequential;
 public class RedAutonomousOne extends PedroAutonomousBase {
     private final PoseFactory poses = PoseFactory.degrees();
     private final Pose start = poses.of(58.326532250287755, 132.08412605692226, 90);
-    private final Pose highTarget1 = poses.of(57.852151135292175, 132.12861985831424, 90);
     private final Pose intake1 = poses.of(46.47072740078343, 129.3126253498385, 90);
     private final Pose intake1Control = poses.of(56.14902441329717, 119.98668050018598, 0);
     private final Pose highTarget2 = poses.of(46.927206739167524, 23.901061185876863, 0);
@@ -32,16 +31,16 @@ public class RedAutonomousOne extends PedroAutonomousBase {
     @Override
     protected Command autoRoutine() {
         return sequential(
-                drive(startToHighTarget1()), shoot(),
-                intaking(highTarget1ToIntake1()),
+                // Shoot from rest. The former 0.48-inch move could stall before the shot.
+                shoot(),
+                intaking(startToIntake1()),
                 drive(intake1ToHighTarget2()), shoot(),
                 intaking(highTarget2ToIntake2()),
                 drive(intake2ToHighTarget3()), shoot(),
                 drive(park()));
     }
 
-    private Path startToHighTarget1() { return Paths.line(start, highTarget1).linear(start, highTarget1); }
-    private Path highTarget1ToIntake1() { return Paths.curve(highTarget1, intake1Control, intake1).linear(highTarget1, intake1); }
+    private Path startToIntake1() { return Paths.curve(start, intake1Control, intake1).linear(start, intake1); }
     private Path intake1ToHighTarget2() { return Paths.curve(intake1, highTarget2Control, highTarget2).linear(intake1, highTarget2); }
     private Path highTarget2ToIntake2() { return Paths.curve(highTarget2, intake2Control, intake2).linear(highTarget2, intake2); }
     private Path intake2ToHighTarget3() { return Paths.curve(intake2, highTarget3Control, highTarget3).linear(intake2, highTarget3); }

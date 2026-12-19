@@ -18,7 +18,7 @@ public class BlueAutonomousOne extends PedroAutonomousBase {
     private final Pose point1Control = poses.of(83.7056, 126.0221, 0);
     private final Pose point2 = poses.of(124.3591, 125.7561, 90);
     private final Pose point3 = poses.of(122.9442, 123.0714, 90);
-    private final Pose point4 = poses.of(130.1827, 46.5095, 90);
+    private final Pose point4 = poses.of(130.1827, 40.5095, 90);
     private final Pose point4Control = poses.of(114.7108, 80.1833, 0);
 
     @Override protected AutoAim.Alliance alliance() { return AutoAim.Alliance.BLUE; }
