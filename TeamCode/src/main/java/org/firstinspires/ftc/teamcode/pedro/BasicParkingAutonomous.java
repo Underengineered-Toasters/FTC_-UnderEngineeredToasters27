@@ -50,6 +50,9 @@ public abstract class BasicParkingAutonomous extends LinearOpMode {
             waitForStart();
             if (!opModeIsActive()) return;
 
+            // Execute the selected child OpMode's forward or strafe movement.
+            drive();
+
             if (opModeIsActive()) {
                 telemetry.addLine("Parking route complete");
                 telemetry.update();

@@ -75,7 +75,7 @@ public class BasicAutonomous extends LinearOpMode {
     public void runOpMode() {
 
         // Initialize robot hardware and AprilTag vision
-        robot.init(hardwareMap);
+        robot.init(hardwareMap, telemetry);
 
         telemetry.addLine("=================================");
         telemetry.addLine("  BASIC AUTONOMOUS INITIALIZED");

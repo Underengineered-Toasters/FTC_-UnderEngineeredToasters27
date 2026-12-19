@@ -5,9 +5,9 @@ import com.pedropathing.drivetrain.Drivetrain;
 import com.pedropathing.localization.Localizer;
 import com.pedropathing.math.Pose;
 import com.pedropathing.math.Vector2D;
-import com.pedropathing.tuning.autotune.Inputs;
-import com.pedropathing.tuning.autotune.Procedure;
-import com.pedropathing.tuning.autotune.TuningOpMode;
+//import com.pedropathing.tuning.autotune.Inputs;
+//import com.pedropathing.tuning.autotune.Procedure;
+//import com.pedropathing.tuning.autotune.TuningOpMode;
 import com.pedropathing.utils.Angle;
 import com.pedropathing.utils.Utils;
 import com.qualcomm.robotcore.hardware.HardwareMap;
@@ -18,7 +18,7 @@ import java.util.function.Function;
 
 import static com.pedropathing.utils.Utils.linearFit;
 import static com.pedropathing.utils.Utils.quadraticFit;
-
+/*
 public class ForesightTuner extends Procedure {
     Function<HardwareMap, Localizer> localizerFunction;
     Function<HardwareMap, Drivetrain> drivetrainFunction;
@@ -140,7 +140,7 @@ public class ForesightTuner extends Procedure {
     /**
      * Runs one step. If it fails, the tuning stops with the step's name and reason instead of the
      * exception ending the procedure without a message.
-     */
+     /
     private <T> T step(TuningOpMode<T> opMode) throws InterruptedException {
         try {
             return runOpMode(opMode);
@@ -155,7 +155,7 @@ public class ForesightTuner extends Procedure {
      * tuning if it is NaN or infinite, or not positive where it must be. A NaN heading kP, for example,
      * made every power the braking steps sent NaN; CachedMotor ignores NaN powers, so the motors kept
      * their last power and the robot drove off.
-     */
+     /
     private double measured(String step, String name, double value, boolean positive) throws InterruptedException {
         if (!Double.isFinite(value) || (positive && value <= 0)) {
             abort(step + " measured " + name + " = " + value + ", which can't be used. Run the tuner again.");
@@ -748,9 +748,9 @@ class ForwardBraking extends TuningOpMode<List<Double>> {
     public double brakingPower = 0.001;
     public double distance;
     public double IDLE_SECONDS = 1;
-    /** Stops the robot if it gets this many inches past the test's ends. */
+    /** Stops the robot if it gets this many inches past the test's ends. /
     public double OVERRUN = 24;
-    /** Stops the robot if it drifts this many inches across the test's direction. */
+    /** Stops the robot if it drifts this many inches across the test's direction. /
     public double DRIFT = 48;
 
     private final ElapsedTime timer = new ElapsedTime();
@@ -926,9 +926,9 @@ class StrafeBraking extends TuningOpMode<List<Double>> {
     public double brakingPower = 0.001;
     public double distance;
     public double IDLE_SECONDS = 1;
-    /** Stops the robot if it gets this many inches past the test's ends. */
+    /** Stops the robot if it gets this many inches past the test's ends. /
     public double OVERRUN = 24;
-    /** Stops the robot if it drifts this many inches across the test's direction. */
+    /** Stops the robot if it drifts this many inches across the test's direction. /
     public double DRIFT = 48;
 
     private final ElapsedTime timer = new ElapsedTime();
@@ -1335,6 +1335,6 @@ class StrafeTranslational extends TuningOpMode<List<Double>> {
         }
         this.tau = -1.0/linReg[1];
     }
-}
+}*/
 
 

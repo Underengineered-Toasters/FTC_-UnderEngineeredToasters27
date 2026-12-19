@@ -3,14 +3,15 @@ package org.firstinspires.ftc.teamcode.pedro.procedures;
 import com.pedropathing.math.Pose;
 import com.pedropathing.revhub.localizers.PinpointConfig;
 import com.pedropathing.revhub.localizers.PinpointLocalizer;
-import com.pedropathing.tuning.autotune.Inputs;
-import com.pedropathing.tuning.autotune.Procedure;
-import com.pedropathing.tuning.autotune.TuningOpMode;
+//import com.pedropathing.tuning.autotune.Inputs;
+//import com.pedropathing.tuning.autotune.Procedure;
+//import com.pedropathing.tuning.autotune.TuningOpMode;
 import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 
 import java.util.*;
 
+/*
 public class PinpointTuner extends Procedure {
     enum PodType {
         SWING_ARM,
@@ -278,3 +279,4 @@ class PinpointOffsets extends TuningOpMode<List<Double>> {
         return List.of(((-previous.y()) / 2.0), ((-previous.x()) / 2.0));
     }
 }
+*/

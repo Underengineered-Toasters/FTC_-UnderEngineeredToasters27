@@ -17,7 +17,7 @@ public abstract class CompetitionTeleOpBase extends LinearOpMode {
 
     @Override public final void runOpMode() {
         telemetry = new MultipleTelemetry(telemetry, FtcDashboard.getInstance().getTelemetry());
-        robot.init(hardwareMap); turretHold = robot.turretSystem.getCurrentPosition();
+        robot.init(hardwareMap, telemetry); turretHold = robot.turretSystem.getCurrentPosition();
         telemetry.addLine(alliance() + " competition controls ready");
         telemetry.addLine("Drive build: FL FWD, FR REV, BL REV, BR FWD + stick remap v2"); // proves which code is deployed
         telemetry.update(); waitForStart();
@@ -40,11 +40,11 @@ public abstract class CompetitionTeleOpBase extends LinearOpMode {
             // Gamepad 1 right trigger operates the transfer independently of the intake.
             boolean transferActive = gamepad1.right_trigger > DEAD_BAND;
             robot.intakeSystem.setTransferRunning(transferActive);
-            // Gamepad 2 B toggles the positional loader between rest and active positions.
+            // Gamepad 2 B toggles the loader CRServo between stopped and active power.
             if (gamepad2.b && !prevLoaderB2) {
                 loaderActive = !loaderActive;
-                robot.loaderSystem.setPosition(loaderActive
-                        ? Loader.ACTIVE_POSITION : Loader.REST_POSITION);
+                robot.loaderSystem.setPower(loaderActive
+                        ? Loader.ACTIVE_POWER : Loader.REST_POWER);
             }
             prevLoaderB2 = gamepad2.b;
             if (gamepad1.a && !prevA) { ramp = !ramp; robot.setFlowerRampDeployed(ramp); } prevA = gamepad1.a;
@@ -73,9 +73,9 @@ public abstract class CompetitionTeleOpBase extends LinearOpMode {
             telemetry.addData("Odom reset G1 B", "X %.1f Y %.1f", robot.getFieldX(), robot.getFieldY());
             telemetry.addData("Shooter G2 A / D-pad", "%.0f RPM", targetRpm);
             telemetry.addData("Loader G2 B", robot.loaderSystem.isAvailable()
-                    ? String.format("%s, position %.2f", loaderActive ? "ACTIVE" : "REST",
-                    robot.loaderSystem.getPosition())
-                    : "Servo 'loader' not found in Robot Configuration");
+                    ? String.format("%s, power %.2f", loaderActive ? "ACTIVE" : "STOPPED",
+                    robot.loaderSystem.getPower())
+                    : "CRServo 'loader' not found in Robot Configuration");
             telemetry.addData("Transfer", robot.intakeSystem.hasTransferMotor()
                     ? (transferActive ? "RUNNING" : "stopped")
                     : "motor 'transfer' not found in Robot Configuration");
@@ -85,7 +85,7 @@ public abstract class CompetitionTeleOpBase extends LinearOpMode {
                     : "motor 'turret' not found in Robot Configuration");
             telemetry.addData("Automatic G2 Y", auto ? "ON" : "OFF"); telemetry.update();
         }
-        robot.drive(0, 0, 0); robot.intakeSystem.stopIntake(); robot.intakeSystem.setTransferRunning(false); robot.loaderSystem.setPosition(Loader.REST_POSITION); if (robot.shooter != null) robot.shooter.stop(); robot.turretSystem.stopTurret(); robot.close();
+        robot.drive(0, 0, 0); robot.intakeSystem.stopIntake(); robot.intakeSystem.setTransferRunning(false); robot.loaderSystem.setPower(Loader.REST_POWER); if (robot.shooter != null) robot.shooter.stop(); robot.turretSystem.stopTurret(); robot.close();
     }
     private void holdTurret() { int error = turretHold - robot.turretSystem.getCurrentPosition(); robot.turretSystem.setPower(Math.abs(error) < 8 ? 0 : Math.max(-HOLD_MAX, Math.min(HOLD_MAX, error * HOLD_KP))); }
     private static double dead(double value) { return Math.abs(value) < DEAD_BAND ? 0 : value; }

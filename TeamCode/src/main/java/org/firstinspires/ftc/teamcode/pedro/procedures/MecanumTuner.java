@@ -1,9 +1,10 @@
 package org.firstinspires.ftc.teamcode.pedro.procedures;
 
-import com.pedropathing.tuning.autotune.*;
-import com.pedropathing.tuning.autotune.Display.FourWheelBot.Wheel;
+//import com.pedropathing.tuning.autotune.*;
+//import com.pedropathing.tuning.autotune.Display.FourWheelBot.Wheel;
 import com.qualcomm.robotcore.hardware.DcMotor;
 
+/*
 enum Direction {
     @DisplayName("Forward") FORWARD,
     @DisplayName("Reversed") REVERSE
@@ -94,3 +95,4 @@ class SpinMotor extends TuningOpMode<Void> {
         return null;
     }
 }
+*/

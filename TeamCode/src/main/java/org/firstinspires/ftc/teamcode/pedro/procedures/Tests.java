@@ -8,10 +8,10 @@ import com.pedropathing.localization.Localizer;
 import com.pedropathing.math.Pose;
 import com.pedropathing.paths.Path;
 import com.pedropathing.paths.interpolator.Interpolator;
-import com.pedropathing.tuning.autotune.DisplayName;
-import com.pedropathing.tuning.autotune.Inputs;
-import com.pedropathing.tuning.autotune.Procedure;
-import com.pedropathing.tuning.autotune.TuningOpMode;
+//import com.pedropathing.tuning.autotune.DisplayName;
+//import com.pedropathing.tuning.autotune.Inputs;
+//import com.pedropathing.tuning.autotune.Procedure;
+//import com.pedropathing.tuning.autotune.TuningOpMode;
 import com.pedropathing.utils.Angle;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.util.ElapsedTime;
@@ -22,6 +22,7 @@ import java.util.function.Supplier;
 import static com.pedropathing.api.Paths.curve;
 import static com.pedropathing.api.Paths.line;
 
+/*
 public class Tests extends Procedure {
     enum Test {
         @DisplayName("Hold Test")
@@ -478,6 +479,6 @@ class TestsPose extends TuningOpMode<Boolean> {
         return true;
     }
 }
-
+*/
 
 

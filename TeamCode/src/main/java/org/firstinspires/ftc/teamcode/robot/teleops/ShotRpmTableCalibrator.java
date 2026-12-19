@@ -90,7 +90,7 @@ public class ShotRpmTableCalibrator extends LinearOpMode {
         try {
             shooter.stop();
             intake.init(hardwareMap);
-            loader.init(hardwareMap);
+            loader.init(hardwareMap, telemetry);
             telemetry.addLine("Gamepad 1: A selects lower RPM, B selects higher RPM");
             telemetry.addLine("Left bumper stops shooter and feed");
             telemetry.addLine("X records RPM, Y shows recorded samples");
