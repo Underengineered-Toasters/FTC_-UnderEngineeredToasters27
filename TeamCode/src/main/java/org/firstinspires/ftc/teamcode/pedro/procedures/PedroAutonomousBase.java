@@ -4,8 +4,8 @@ import com.pedropathing.follower.Follower;
 import com.pedropathing.ivy.Command;
 import com.pedropathing.ivy.Scheduler;
 import com.pedropathing.math.Pose;
-import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
 import com.pedropathing.paths.Path;
+import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 
 import org.firstinspires.ftc.teamcode.pedro.Constants;
@@ -21,6 +21,8 @@ import static com.pedropathing.ivy.pedro.PedroCommands.follow;
 
 /** Shared safe runner for the Pedro autonomous routines: paths plus shooting and intake. */
 public abstract class PedroAutonomousBase extends LinearOpMode {
+    private static final double DRIVE_SPEED_INCHES_PER_SECOND = 30.0;
+
     protected Follower follower;
     protected GoBildaPinpointDriver pinpoint;
     protected AutoMechanisms mechanisms;
@@ -33,6 +35,11 @@ public abstract class PedroAutonomousBase extends LinearOpMode {
     protected boolean armed() { return Constants.AUTONOMOUS_ARMED; }
 
     protected boolean driveOnly() { return false; }
+
+    /** Called during INIT only for drive-only routines. */
+    protected void onDriveOnlyInit() {
+        telemetry.addLine("Drive-only test");
+    }
 
     @Override
     public final void runOpMode() {
@@ -74,7 +81,7 @@ public abstract class PedroAutonomousBase extends LinearOpMode {
                 mechanisms.updateVision();
                 mechanisms.addTelemetry(telemetry);
             } else {
-                telemetry.addLine("Drive-only test");
+                onDriveOnlyInit();
             }
             telemetry.update();
             idle();
@@ -100,10 +107,12 @@ public abstract class PedroAutonomousBase extends LinearOpMode {
         while (opModeIsActive()) {
             follower.update();
             Scheduler.execute();
+            telemetry.addData("Follower mode", follower.mode());
             telemetry.addData("x", "%.2f", follower.pose().x());
             telemetry.addData("y", "%.2f", follower.pose().y());
             telemetry.addData("heading (deg)", "%.1f", Math.toDegrees(follower.pose().heading()));
             if (follower.currentPath() != null) {
+                telemetry.addData("At end", follower.atParametricEnd());
                 telemetry.addData("Path number", follower.pathIndex());
                 telemetry.addData("Distance remaining", "%.2f", follower.distanceToEndpoint());
             }
@@ -137,11 +146,20 @@ public abstract class PedroAutonomousBase extends LinearOpMode {
                 instant(() -> mechanisms.endShot()));
     }
 
+    /** Use the same speed-limited launch for route legs and drive calibration. */
+    protected Command drive(Path path) {
+        // Limiting acceleration against measured speed left the robot stuck at ~1.4% power.
+        return follow(follower, path.with(
+                Constants.foresightConfig.maxAccelerationConstraint.at(Double.POSITIVE_INFINITY),
+                Constants.foresightConfig.maxVelocityConstraint.at(DRIVE_SPEED_INCHES_PER_SECOND)
+        ));
+    }
+
     /** Follows a path with the intake running, then turns the intake off. */
     protected Command intaking(Path path) {
         return sequential(
                 instant(() -> mechanisms.setIntaking(true)),
-                follow(follower, path),
+                drive(path),
                 instant(() -> mechanisms.setIntaking(false)));
     }
 

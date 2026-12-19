@@ -8,7 +8,6 @@ import com.pedropathing.paths.Path;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 
 import static com.pedropathing.ivy.groups.Groups.sequential;
-import static com.pedropathing.ivy.pedro.PedroCommands.follow;
 
 @Autonomous(name = "RedAutonomousTwo", group = "Autonomous")
 public class RedAutonomousTwo extends PedroAutonomousBase {
@@ -23,21 +22,19 @@ public class RedAutonomousTwo extends PedroAutonomousBase {
     private final Pose parkEnd = poses.of(11.0715, 96.2541, 180);
     private final Pose parkControl = poses.of(10.3131, 65.4271, 0);
 
-    /** Bring-up mode: run only the first path and its shot. Set false to run the full routine. */
-    private static final boolean FIRST_PATH_ONLY = true;
-
     @Override protected AutoAim.Alliance alliance() { return AutoAim.Alliance.RED; }
     @Override protected Pose startPose() { return start; }
-    @Override protected Command autoRoutine() {
-        // Bring-up: the first path and its shot only.
-        if (FIRST_PATH_ONLY) return sequential(follow(follower, startToShoot()), shoot());
+
+    @Override
+    protected Command autoRoutine() {
         return sequential(
-                follow(follower, startToShoot()), shoot(),
+                drive(startToShoot()), shoot(),
                 intaking(shootToGarden()),
                 intaking(shootToPollen()),
-                follow(follower, pollenToShoot()), shoot(),
-                follow(follower, park()));
+                drive(pollenToShoot()), shoot(),
+                drive(park()));
     }
+
     private Path startToShoot() { return Paths.line(start, startToShootEnd).linear(start, startToShootEnd); }
     private Path shootToGarden() { return Paths.line(startToShootEnd, gardenEnd).linear(startToShootEnd, gardenEnd); }
     private Path shootToPollen() { return Paths.curve(gardenEnd, pollenControl, pollenEnd).linear(gardenEnd, pollenEnd); }

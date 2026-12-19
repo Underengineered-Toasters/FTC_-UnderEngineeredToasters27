@@ -10,6 +10,7 @@ import com.qualcomm.robotcore.hardware.TouchSensor;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
+import org.firstinspires.ftc.teamcode.pedro.Constants;
 import org.firstinspires.ftc.teamcode.robot.teleops.AprilTagVision;
 import org.firstinspires.ftc.vision.apriltag.AprilTagDetection;
 
@@ -142,10 +143,10 @@ public class Robot {
 
     /** Initializes only drivetrain, IMU and odometry hardware for isolated drive/shooter OpModes. */
     public void initDriveAndOdometry(HardwareMap hardwareMap) {
-        frontLeftDrive = hardwareMap.get(DcMotor.class, "frontleft");
-        frontRightDrive = hardwareMap.get(DcMotor.class, "frontright");
-        backLeftDrive = hardwareMap.get(DcMotor.class, "backleft");
-        backRightDrive = hardwareMap.get(DcMotor.class, "backright");
+        frontLeftDrive = hardwareMap.get(DcMotor.class, Constants.FRONTLEFT);
+        frontRightDrive = hardwareMap.get(DcMotor.class, Constants.FRONTRIGHT);
+        backLeftDrive = hardwareMap.get(DcMotor.class, Constants.BACKLEFT);
+        backRightDrive = hardwareMap.get(DcMotor.class, Constants.BACKRIGHT);
 
         // Directions for the corrected Control Hub configuration, where each name is the
         // physical wheel it drives. Keep in sync with pedro/Constants.java.

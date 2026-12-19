@@ -8,7 +8,6 @@ import com.pedropathing.paths.Path;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 
 import static com.pedropathing.ivy.groups.Groups.sequential;
-import static com.pedropathing.ivy.pedro.PedroCommands.follow;
 
 /** Paths transcribed from the supplied Red Auton 1 Pedro planner JSON. */
 @Autonomous(name = "RedAutonomousOne", group = "Autonomous")
@@ -27,22 +26,20 @@ public class RedAutonomousOne extends PedroAutonomousBase {
     private final Pose parkEnd = poses.of(7.742999070431882, 96.28483653201997, 0);
     private final Pose parkControl = poses.of(6.54271159874608, 60.252090992225, 0);
 
-    /** Bring-up mode: run only the first path and its shot. Set false to run the full routine. */
-    private static final boolean FIRST_PATH_ONLY = true;
-
     @Override protected AutoAim.Alliance alliance() { return AutoAim.Alliance.RED; }
     @Override protected Pose startPose() { return start; }
-    @Override protected Command autoRoutine() {
-        // Bring-up: the first path and its shot only.
-        if (FIRST_PATH_ONLY) return sequential(follow(follower, startToHighTarget1()), shoot());
+
+    @Override
+    protected Command autoRoutine() {
         return sequential(
-                follow(follower, startToHighTarget1()), shoot(),
+                drive(startToHighTarget1()), shoot(),
                 intaking(highTarget1ToIntake1()),
-                follow(follower, intake1ToHighTarget2()), shoot(),
+                drive(intake1ToHighTarget2()), shoot(),
                 intaking(highTarget2ToIntake2()),
-                follow(follower, intake2ToHighTarget3()), shoot(),
-                follow(follower, park()));
+                drive(intake2ToHighTarget3()), shoot(),
+                drive(park()));
     }
+
     private Path startToHighTarget1() { return Paths.line(start, highTarget1).linear(start, highTarget1); }
     private Path highTarget1ToIntake1() { return Paths.curve(highTarget1, intake1Control, intake1).linear(highTarget1, intake1); }
     private Path intake1ToHighTarget2() { return Paths.curve(intake1, highTarget2Control, highTarget2).linear(intake1, highTarget2); }

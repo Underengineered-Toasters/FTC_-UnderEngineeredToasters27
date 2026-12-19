@@ -27,12 +27,12 @@ public final class Constants {
         c.frontRightName.set("frontright");
         c.backLeftName.set("backleft");
         c.backRightName.set("backright");
-
+        c.powerThreshold.set(0.0);
         // Must match Robot.initDriveAndOdometry() for the corrected Control Hub configuration.
-        c.frontLeftDirection.set(DcMotorSimple.Direction.FORWARD);
-        c.frontRightDirection.set(DcMotorSimple.Direction.REVERSE);
-        c.backLeftDirection.set(DcMotorSimple.Direction.REVERSE);
-        c.backRightDirection.set(DcMotorSimple.Direction.FORWARD);
+        c.frontLeftDirection.set(DcMotorSimple.Direction.REVERSE);
+        c.frontRightDirection.set(DcMotorSimple.Direction.FORWARD);
+        c.backLeftDirection.set(DcMotorSimple.Direction.FORWARD);
+        c.backRightDirection.set(DcMotorSimple.Direction.REVERSE);
         c.manualBrakeMode.set(true);
     });
 
@@ -43,8 +43,8 @@ public final class Constants {
     // TODO: confirm signs on the robot (spin-in-place test in OdometryCalibrationDrive).
     public static PinpointConfig localizerConfig = new PinpointConfig(c -> {
         c.name.set("pinpoint");
-        c.xPodOffset.set(1.0);
-        c.yPodOffset.set(5.9);
+        c.xPodOffset.set(5.2745);
+        c.yPodOffset.set(-0.232);
         c.xPodDirection.set(GoBildaPinpointDriver.EncoderDirection.FORWARD);
         c.yPodDirection.set(GoBildaPinpointDriver.EncoderDirection.REVERSED);
         c.podType.set(GoBildaPinpointDriver.GoBildaOdometryPods.goBILDA_4_BAR_POD);
@@ -73,8 +73,12 @@ public final class Constants {
         c.headingConstraint.set(3.4);
     });
 
+    public static final String FRONTLEFT = "frontleft";
+    public static final String FRONTRIGHT = "frontright";
+    public static final String BACKLEFT = "backleft";
+    public static final String BACKRIGHT = "backright";
     /** Drive motor names, in Pedro's FL, FR, BL, BR order. */
-    public static final String[] DRIVE_MOTOR_NAMES = {"frontleft", "frontright", "backleft", "backright"};
+    public static final String[] DRIVE_MOTOR_NAMES = {FRONTLEFT, FRONTRIGHT, BACKLEFT, BACKRIGHT};
 
     public static Follower create(HardwareMap hardwareMap) {
         // Pedro never sets the run mode, and a motor keeps the mode its last OpMode left it in.

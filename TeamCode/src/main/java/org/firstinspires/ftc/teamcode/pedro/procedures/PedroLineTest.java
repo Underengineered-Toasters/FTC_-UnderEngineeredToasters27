@@ -8,7 +8,6 @@ import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 
 import static com.pedropathing.ivy.commands.Commands.waitMs;
 import static com.pedropathing.ivy.groups.Groups.sequential;
-import static com.pedropathing.ivy.pedro.PedroCommands.follow;
 
 /**
  * Localization/follower sanity check: drive 24 in forward, pause, then come back, holding
@@ -23,10 +22,12 @@ public class PedroLineTest extends PedroAutonomousBase {
 
     @Override protected AutoAim.Alliance alliance() { return AutoAim.Alliance.RED; }
     @Override protected Pose startPose() { return start; }
+    @Override protected boolean driveOnly() { return true; }
+
     @Override protected Command autoRoutine() {
         return sequential(
-                follow(follower, Paths.line(start, forward).constant(start)),
+                drive(Paths.line(start, forward).constant(start)),
                 waitMs(1000),
-                follow(follower, Paths.line(forward, start).constant(start)));
+                drive(Paths.line(forward, start).constant(start)));
     }
 }

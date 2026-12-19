@@ -6,8 +6,6 @@ import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 
-import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
-
 /** Manual mecanum drive with live goBILDA Pinpoint odometry through Pedro. */
 @TeleOp(name = "Odometry Calibration Drive", group = "Calibration")
 public class OdometryCalibrationDrive extends LinearOpMode {
@@ -20,10 +18,6 @@ public class OdometryCalibrationDrive extends LinearOpMode {
         // Both pods plug into the Pinpoint (X = forward pod, Y = strafe pod), not into motor ports.
         GoBildaPinpointDriver pinpoint =
                 hardwareMap.get(GoBildaPinpointDriver.class, Constants.localizerConfig.name.get());
-
-        pinpoint.setOffsets(5.9, 1.0, DistanceUnit.INCH);
-        pinpoint.setEncoderResolution(GoBildaPinpointDriver.GoBildaOdometryPods.goBILDA_4_BAR_POD);
-        pinpoint.setEncoderDirections(GoBildaPinpointDriver.EncoderDirection.FORWARD, GoBildaPinpointDriver.EncoderDirection.FORWARD);
 
         telemetry.addLine("Start sets the current robot pose to (0, 0, 0).");
         telemetry.addLine("Left stick: drive/strafe. Right stick X: turn. Left bumper: slow.");
@@ -46,11 +40,12 @@ public class OdometryCalibrationDrive extends LinearOpMode {
                 if (resetRequested) follower.setPose(Pose.zero());
 
                 double speed = gamepad1.left_bumper ? SLOW_SPEED : DRIVE_SPEED;
-                double forward = -gamepad1.left_stick_y * speed;
+                double forward = gamepad1.left_stick_y * speed;
                 double strafe = -gamepad1.left_stick_x * speed;
-                double turn = -gamepad1.right_stick_x * speed;
+                double turn = gamepad1.right_stick_x * speed;
                 follower.manual(forward, strafe, turn);
                 follower.update();
+                telemetry.addData("Forward Power", "%.4f", forward);
 
                 Pose pose = follower.pose();
                 telemetry.addData("X (forward, in)", "%.2f", pose.x());
