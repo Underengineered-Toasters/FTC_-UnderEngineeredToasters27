@@ -7,23 +7,24 @@ import com.pedropathing.math.Pose;
 import com.pedropathing.paths.Path;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 
+import org.firstinspires.ftc.teamcode.pedro.Constants;
+
+import static com.pedropathing.ivy.commands.Commands.waitMs;
 import static com.pedropathing.ivy.groups.Groups.sequential;
 
-/** Paths transcribed from the supplied Red Auton 1 Pedro planner JSON. */
+/** Blue Autonomous One rotated 180 degrees around field center for the lower Red start. */
 @Autonomous(name = "RedAutonomousOne", group = "Autonomous")
 public class RedAutonomousOne extends PedroAutonomousBase {
     private final PoseFactory poses = PoseFactory.degrees();
-    private final Pose start = poses.of(58.326532250287755, 132.08412605692226, 90);
-    private final Pose intake1 = poses.of(46.47072740078343, 129.3126253498385, 90);
-    private final Pose intake1Control = poses.of(56.14902441329717, 119.98668050018598, 0);
-    private final Pose highTarget2 = poses.of(46.927206739167524, 23.901061185876863, 0);
-    private final Pose highTarget2Control = poses.of(0, 36.59482420200838, 0);
-    private final Pose intake2 = poses.of(12.284334947364943, 46.54265206903628, 180);
-    private final Pose intake2Control = poses.of(39.588936306466124, 52.41562737491811, 0);
-    private final Pose highTarget3 = poses.of(47, 24.564263322884013, 0);
-    private final Pose highTarget3Control = poses.of(21.328491497936664, 24.98797087235884, 0);
-    private final Pose parkEnd = poses.of(7.742999070431882, 96.28483653201997, 0);
-    private final Pose parkControl = poses.of(6.54271159874608, 60.252090992225, 0);
+    private final Pose start = poses.of(60.7179, 12, 180);
+    private final Pose point1 = poses.of(60.7179, 14, 180);
+    private final Pose point2 = poses.of(12, 12, 180);
+    private final Pose point2Control1 = poses.of(39.0947, 10.902, 180);
+    private final Pose point3 = poses.of(18, 18, 180);
+    private final Pose point4 = poses.of(18.0551, 49.9512, 180);
+    private final Pose point5 = poses.of(15.3, 49.95, 180);
+    private final Pose point6 = poses.of(33.9669, 123.6059, 180);
+    private final Pose point7 = poses.of(12.4136, 100.6454, 180);
 
     @Override protected AutoAim.Alliance alliance() { return AutoAim.Alliance.RED; }
     @Override protected Pose startPose() { return start; }
@@ -31,18 +32,35 @@ public class RedAutonomousOne extends PedroAutonomousBase {
     @Override
     protected Command autoRoutine() {
         return sequential(
-                // Shoot from rest. The former 0.48-inch move could stall before the shot.
+                drive(path1()),
+                waitMs(4000),
                 shoot(),
-                intaking(startToIntake1()),
-                drive(intake1ToHighTarget2()), shoot(),
-                intaking(highTarget2ToIntake2()),
-                drive(intake2ToHighTarget3()), shoot(),
-                drive(park()));
+                intaking(path2()),
+                waitMs(4000),
+                drive(path3()),
+                shoot(),
+                waitMs(4000),
+                drive(path4()),
+                intaking(path5()),
+                waitMs(5000),
+                drive(path6()),
+                waitMs(4000),
+                shoot(),
+                drive(path7()));
     }
 
-    private Path startToIntake1() { return Paths.curve(start, intake1Control, intake1).linear(start, intake1); }
-    private Path intake1ToHighTarget2() { return Paths.curve(intake1, highTarget2Control, highTarget2).linear(intake1, highTarget2); }
-    private Path highTarget2ToIntake2() { return Paths.curve(highTarget2, intake2Control, intake2).linear(highTarget2, intake2); }
-    private Path intake2ToHighTarget3() { return Paths.curve(intake2, highTarget3Control, highTarget3).linear(intake2, highTarget3); }
-    private Path park() { return Paths.curve(highTarget3, parkControl, parkEnd).linear(highTarget3, parkEnd); }
+    // Pedro's default last 2.5% leaves only 0.05 in on the two-inch opening strafe.
+    private Path shortLine(Pose from, Pose to) {
+        double endFraction = Math.min(0.10, 0.20 / from.distance(to));
+        return Paths.line(from, to).linear(from, to).with(
+                Constants.foresightConfig.parametricTConstraint.at(endFraction));
+    }
+
+    private Path path1() { return shortLine(start, point1); }
+    private Path path2() { return Paths.curve(point1, point2Control1, point2).linear(point1, point2); }
+    private Path path3() { return Paths.line(point2, point3).linear(point2, point3); }
+    private Path path4() { return Paths.line(point3, point4).linear(point3, point4); }
+    private Path path5() { return shortLine(point4, point5); }
+    private Path path6() { return Paths.line(point5, point6).linear(point5, point6); }
+    private Path path7() { return Paths.line(point6, point7).linear(point6, point7); }
 }
