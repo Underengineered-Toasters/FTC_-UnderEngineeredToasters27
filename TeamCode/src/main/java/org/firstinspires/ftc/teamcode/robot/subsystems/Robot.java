@@ -33,13 +33,12 @@ public class Robot {
 
     // Flower ramp servo ("flowerRamp"). "matchLoader" remains a fallback configuration name.
     public Servo flowerRampServo1;
-    public Servo flowerRampServo2;
     public TouchSensor flowerTouchSensor;
-    // Arm Going back to initial position
-    public static volatile double FLOWER_RAMP_RETRACTED = 0.00;
-    // Arm needs to be go down to pick the ball from the flower
-    public static volatile double FLOWER_RAMP_DEPLOYED = 0.61;
-    public static volatile double SECOND_FLOWER_RAMP_DELTA = 0.0;
+    // Servo position is normalized from 0.0 to 1.0 across approximately 180 degrees.
+    // The new rest position is 90 degrees from the old 0.00 position. Deploying moves
+    // another 90 degrees, and retracting returns exactly to the new rest position.
+    public static volatile double FLOWER_RAMP_RETRACTED = 0.50;
+    public static volatile double FLOWER_RAMP_DEPLOYED = 0.00;
     public static final double MATCH_LOADER_DOWN_110 = FLOWER_RAMP_DEPLOYED;
 
     public AprilTagVision vision = new AprilTagVision();
@@ -120,16 +119,11 @@ public class Robot {
     public void initMatchLoader(HardwareMap hardwareMap) {
         try {
             flowerRampServo1 = hardwareMap.tryGet(Servo.class, "flowerRamp1");
-            flowerRampServo2 = hardwareMap.tryGet(Servo.class, "flowerRamp2");
-            if (flowerRampServo1 != null && flowerRampServo2 != null) {
+            if (flowerRampServo1 != null) {
                 setFlowerRampPosition(FLOWER_RAMP_RETRACTED);
-            } else {
-                flowerRampServo1 = null;
-                flowerRampServo2 = null;
             }
         } catch (Exception e) {
             flowerRampServo1 = null;
-            flowerRampServo2 = null;
         }
 
         try {
@@ -317,7 +311,6 @@ public class Robot {
     private void setFlowerRampPosition(double position) {
         if (flowerRampServo1 != null) {
             flowerRampServo1.setPosition(position);
-            flowerRampServo2.setPosition(SECOND_FLOWER_RAMP_DELTA - position);
         }
     }
 

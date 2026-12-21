@@ -5,6 +5,7 @@ import com.pedropathing.ivy.Command;
 import com.pedropathing.ivy.Scheduler;
 import com.pedropathing.math.Pose;
 import com.pedropathing.paths.Path;
+import com.pedropathing.revhub.drivetrains.Mecanum;
 import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 
@@ -21,7 +22,7 @@ import static com.pedropathing.ivy.pedro.PedroCommands.follow;
 
 /** Shared safe runner for the Pedro autonomous routines: paths plus shooting and intake. */
 public abstract class PedroAutonomousBase extends LinearOpMode {
-    private static final double DRIVE_SPEED_INCHES_PER_SECOND = 30.0;
+    private static final double DRIVE_SPEED_INCHES_PER_SECOND = 66.88;
 
     protected Follower follower;
     protected GoBildaPinpointDriver pinpoint;
@@ -103,19 +104,42 @@ public abstract class PedroAutonomousBase extends LinearOpMode {
             return;
         }
 
-        schedule(autoRoutine());
+        Path lastPath = null;
+        int pathNumber = 0;
+        Command routine = autoRoutine();
+        schedule(routine);
         while (opModeIsActive()) {
             follower.update();
-            Scheduler.execute();
+            // Capture the path that produced this update's wheel powers before Ivy starts the next one.
+            Path path = follower.currentPath();
+            if (path != null && path != lastPath) {
+                // Pedro's pathIndex starts over for every separate follow command.
+                lastPath = path;
+                pathNumber++;
+            }
             telemetry.addData("Follower mode", follower.mode());
+            if (lastPath != null) {
+                Pose target = lastPath.endPose();
+                telemetry.addData(path == null ? "Last path" : "Active path",
+                        "%d to (%.2f, %.2f)", pathNumber, target.x(), target.y());
+            }
+            if (path != null) {
+                telemetry.addData("Distance remaining", "%.2f in", follower.distanceToEndpoint());
+                telemetry.addData("Path progress", "%.1f%% (end at %.1f%%)",
+                        100 * follower.parametricCompletion(),
+                        100 * (1 - Constants.foresightConfig.parametricTConstraint.get()));
+                telemetry.addData("At end", follower.atParametricEnd());
+            }
+            if (!follower.idle() && follower.drivetrain instanceof Mecanum) {
+                double[] powers = ((Mecanum) follower.drivetrain).wheelPowers;
+                telemetry.addData("Power FL FR BL BR", "%.3f %.3f %.3f %.3f",
+                        powers[0], powers[1], powers[2], powers[3]);
+            }
+            Scheduler.execute();
+            if (routine.done()) telemetry.addLine("Route complete");
             telemetry.addData("x", "%.2f", follower.pose().x());
             telemetry.addData("y", "%.2f", follower.pose().y());
             telemetry.addData("heading (deg)", "%.1f", Math.toDegrees(follower.pose().heading()));
-            if (follower.currentPath() != null) {
-                telemetry.addData("At end", follower.atParametricEnd());
-                telemetry.addData("Path number", follower.pathIndex());
-                telemetry.addData("Distance remaining", "%.2f", follower.distanceToEndpoint());
-            }
             // follower.update() already refreshed the Pinpoint, so these are current.
             addPinpointTelemetry();
             if (mechanisms != null) {

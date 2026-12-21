@@ -7,19 +7,21 @@ import com.pedropathing.math.Pose;
 import com.pedropathing.paths.Path;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 
+import static com.pedropathing.ivy.commands.Commands.waitMs;
 import static com.pedropathing.ivy.groups.Groups.sequential;
 
+/** Blue Autonomous Two rotated 180 degrees about field center for the upper Red start. */
 @Autonomous(name = "RedAutonomousTwo", group = "Autonomous")
 public class RedAutonomousTwo extends PedroAutonomousBase {
     private final PoseFactory poses = PoseFactory.degrees();
-    private final Pose start = poses.of(58.6614, 10.8093, 270);
-    private final Pose gardenEnd = poses.of(13.5686, 10.9092, 270);
-    private final Pose pollenEnd = poses.of(15.2816, 46.7448, 180);
-    private final Pose pollenControl = poses.of(20.811, 53.3767, 0);
-    private final Pose returnEnd = poses.of(36.3087, 33.962, 180);
-    private final Pose returnControl = poses.of(23.3985, 31.6416, 0);
-    private final Pose parkEnd = poses.of(11.0715, 96.2541, 180);
-    private final Pose parkControl = poses.of(10.3131, 65.4271, 0);
+    private final Pose start = poses.of(63.718, 134, 90);
+    private final Pose point1 = poses.of(63.718, 129, 90);
+    private final Pose point2 = poses.of(49.21, 129, 90);
+    private final Pose point3 = poses.of(49.21, 131.2, 90);
+    private final Pose point4 = poses.of(61.87, 59.54, 270);
+    private final Pose point4Control = poses.of(79.46, 98.64, 270);
+    private final Pose point5 = poses.of(12.88, 117.58, 270);
+    private final Pose path5Control = poses.of(85.21, 127.36, 270);
 
     @Override protected AutoAim.Alliance alliance() { return AutoAim.Alliance.RED; }
     @Override protected Pose startPose() { return start; }
@@ -27,16 +29,21 @@ public class RedAutonomousTwo extends PedroAutonomousBase {
     @Override
     protected Command autoRoutine() {
         return sequential(
-                // Shoot from rest. The former 0.35-inch move could stall before the shot.
+                waitMs(6000),
+                drive(path1()),
+                waitMs(4000),
                 shoot(),
-                intaking(startToGarden()),
-                intaking(shootToPollen()),
-                drive(pollenToShoot()), shoot(),
-                drive(park()));
+                intaking(path3()),
+                waitMs(3000),
+                shoot(),
+                waitMs(4000),
+                intaking(path4()),
+                drive(path5()));
     }
 
-    private Path startToGarden() { return Paths.line(start, gardenEnd).linear(start, gardenEnd); }
-    private Path shootToPollen() { return Paths.curve(gardenEnd, pollenControl, pollenEnd).linear(gardenEnd, pollenEnd); }
-    private Path pollenToShoot() { return Paths.curve(pollenEnd, returnControl, returnEnd).linear(pollenEnd, returnEnd); }
-    private Path park() { return Paths.curve(returnEnd, parkControl, parkEnd).linear(returnEnd, parkEnd); }
+    private Path path1() { return Paths.line(start, point1).linear(start, point1); }
+    private Path path2() { return Paths.line(point1, point2).linear(point1, point2); }
+    private Path path3() { return Paths.line(point2, point3).linear(point2, point3); }
+    private Path path4() { return Paths.curve(point3, point4Control, point4).linear(point3, point4); }
+    private Path path5() { return Paths.curve(point4, path5Control, point5).linear(point4, point5); }
 }
