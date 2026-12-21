@@ -9,10 +9,10 @@ import com.qualcomm.robotcore.util.ElapsedTime;
 import com.qualcomm.robotcore.util.Range;
 import com.qualcomm.robotcore.util.RobotLog;
 
-import org.firstinspires.ftc.teamcode.robot.subsystems.ShooterSubsystem;
-// import org.firstinspires.ftc.teamcode.robot.subsystems.EncoderDualShooterSubsystem;
-import org.firstinspires.ftc.teamcode.robot.subsystems.Intake;
-import org.firstinspires.ftc.teamcode.robot.subsystems.Loader;
+// import org.firstinspires.ftc.teamcode.robot.subsystems.ShooterSubsystem;
+import org.firstinspires.ftc.teamcode.robot.subsystems.EncoderDualShooterSubsystem;
+// import org.firstinspires.ftc.teamcode.robot.subsystems.Intake;
+// import org.firstinspires.ftc.teamcode.robot.subsystems.Loader;
 import org.firstinspires.ftc.teamcode.robot.subsystems.RpmPowerLookupTable;
 
 import java.util.ArrayList;
@@ -57,8 +57,8 @@ public class ShotRpmTableCalibrator extends LinearOpMode {
     public static volatile double LOWER_TARGET_RPM = 1000.0;
     public static volatile double HIGHER_TARGET_RPM = 2900.0;
 
-    public static volatile double HYSTERESIS_LOW_RPM = 200.0;
-    public static volatile double HYSTERESIS_HIGH_RPM = 0.0;
+    // public static volatile double HYSTERESIS_LOW_RPM = 200.0;
+    // public static volatile double HYSTERESIS_HIGH_RPM = 0.0;
 
     private final List<ShotEntry> table = new ArrayList<>();
 
@@ -76,24 +76,24 @@ public class ShotRpmTableCalibrator extends LinearOpMode {
     public void runOpMode() {
         telemetry = new MultipleTelemetry(telemetry, FtcDashboard.getInstance().getTelemetry());
 
-        ShooterSubsystem shooter = ShooterSubsystem.tryCreateServoShooter(hardwareMap);
-        // EncoderDualShooterSubsystem shooter = EncoderDualShooterSubsystem.tryCreate(hardwareMap, false);
+        // ShooterSubsystem shooter = ShooterSubsystem.tryCreateServoShooter(hardwareMap);
+        EncoderDualShooterSubsystem shooter = EncoderDualShooterSubsystem.tryCreate(hardwareMap, false);
         if (shooter == null) {
-            telemetry.addLine("No shooter found. Check hardwareMap for CRServo 'shooter'.");
-            // telemetry.addData("Shooter hardware issue", EncoderDualShooterSubsystem.describeMissingHardware(hardwareMap));
+            // telemetry.addLine("No shooter found. Check hardwareMap for CRServo 'shooter'.");
+            telemetry.addData("Shooter hardware issue", EncoderDualShooterSubsystem.describeMissingHardware(hardwareMap));
             telemetry.update();
             waitForStart();
             return;
         }
 
         ElapsedTime loopTimer = new ElapsedTime();
-        Intake intake = new Intake();
-        Loader loader = new Loader();
+        // Intake intake = new Intake();
+        // Loader loader = new Loader();
 
         try {
             shooter.stop();
-            intake.init(hardwareMap);
-            loader.init(hardwareMap, telemetry);
+            // intake.init(hardwareMap);
+            // loader.init(hardwareMap, telemetry);
             telemetry.addLine("Gamepad 1: A selects lower RPM, B selects higher RPM");
             telemetry.addLine("Left bumper stops shooter and feed");
             telemetry.addLine("X records RPM, Y shows recorded samples");
@@ -101,7 +101,7 @@ public class ShotRpmTableCalibrator extends LinearOpMode {
             waitForStart();
             loopTimer.reset();
 
-            boolean loader_on_standby = true;
+            // boolean loader_on_standby = true;
 
             while (opModeIsActive()) {
                 double dt = Math.max(loopTimer.seconds(), 1e-4);
@@ -109,15 +109,16 @@ public class ShotRpmTableCalibrator extends LinearOpMode {
 
                 updateControls();
 
-                boolean shoot = gamepad1.left_trigger_pressed;
+                // boolean shoot = gamepad1.left_trigger_pressed;
 
                 double requestedRpm = enabled
                         ? (higherPresetSelected ? HIGHER_TARGET_RPM : LOWER_TARGET_RPM)
                         : 0.0;
                 double targetRpm = Double.isFinite(requestedRpm) ? Math.max(0.0, requestedRpm) : 0.0;
-                double measuredRpm = shooter.getPrimaryRPM();
-                // double measuredRpm = shooter.getCurrentWheelRPM();
+                // double measuredRpm = shooter.getPrimaryRPM();
+                double measuredRpm = shooter.getCurrentWheelRPM();
 
+                /*
                 if (shoot) {
                     if (loader_on_standby) {
                         loader_on_standby = measuredRpm < targetRpm-HYSTERESIS_HIGH_RPM;
@@ -128,6 +129,7 @@ public class ShotRpmTableCalibrator extends LinearOpMode {
                     loader_on_standby = true;
                 }
                 loader.update(shoot, loader_on_standby);
+                */
                 lastFeedforwardPower = Range.clip(
                         FF_TABLE.interpolatePower(targetRpm, 0.0), 0.0, 1.0);
 
@@ -165,8 +167,8 @@ public class ShotRpmTableCalibrator extends LinearOpMode {
                 }
 
                 shooter.setOpenLoopPower(commandPower);
-                intake.setPower(running ? Intake.INTAKE_IN : Intake.INTAKE_STOP);
-                intake.setTransferRunning(running);
+                // intake.setPower(running ? Intake.INTAKE_IN : Intake.INTAKE_STOP);
+                // intake.setTransferRunning(running);
                 lastOutputPower = Math.abs(shooter.getMasterPower());
 
                 if (gamepad1.x && !prevX) {
@@ -187,8 +189,8 @@ public class ShotRpmTableCalibrator extends LinearOpMode {
                 telemetry.update();
             }
         } finally {
-            intake.setTransferRunning(false);
-            intake.stopIntake();
+            // intake.setTransferRunning(false);
+            // intake.stopIntake();
             shooter.stop();
         }
     }
