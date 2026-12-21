@@ -34,7 +34,7 @@ public class RedAutonomousTwo extends PedroAutonomousBase {
                 waitMs(4000),
                 shoot(),
                 intaking(path3()),
-                waitMs(5000),
+                waitMs(3000),
                 shoot(),
                 waitMs(4000),
                 intaking(path4()),

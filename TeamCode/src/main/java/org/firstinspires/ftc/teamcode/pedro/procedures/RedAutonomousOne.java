@@ -42,7 +42,7 @@ public class RedAutonomousOne extends PedroAutonomousBase {
                 waitMs(4000),
                 drive(path4()),
                 intaking(path5()),
-                waitMs(5000),
+                waitMs(3000),
                 drive(path6()),
                 waitMs(4000),
                 shoot(),

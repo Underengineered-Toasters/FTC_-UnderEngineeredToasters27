@@ -15,7 +15,7 @@ public class BlueAutonomousTwo extends PedroAutonomousBase {
     private final Pose start = poses.of(80.282 , 10, 270);
     private final Pose point1 = poses.of(80.282, 15, 270);
     private final Pose point2 = poses.of(94.79, 15, 270);
-    private final Pose point3 = poses.of(94.79, 12.8, 270);
+    private final Pose point3 = poses.of(94.79, 14.8, 270);
     private final Pose point4 = poses.of(82.13, 84.46, 90);
     private final Pose point4Control = poses.of(64.54, 45.36, 90);
     private final Pose point5 = poses.of(131.12, 26.42, 90);
@@ -33,7 +33,7 @@ public class BlueAutonomousTwo extends PedroAutonomousBase {
                 shoot(),
                 drive(path2()),
                 intaking(path3()),
-                waitMs(5000),
+                waitMs(3000),
                 shoot(),
                 waitMs(4000),
                 intaking(path4()),

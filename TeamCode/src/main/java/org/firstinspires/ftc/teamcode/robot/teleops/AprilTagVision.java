@@ -17,7 +17,8 @@ import java.util.List;
 
 public class AprilTagVision {
 
-    // The FTC SDK includes Logitech C270 lens calibration at this resolution.
+    public static final String CAMERA_NAME = "AprilTag Cam";
+    // The team's monochrome Arducam OV9281 produced black frames in MJPEG.
     public static final Size DEFAULT_CAMERA_RESOLUTION = new Size(640, 480);
 
     public static final String RED_SCORING  = "RED SCORING";
@@ -35,6 +36,8 @@ public class AprilTagVision {
 
     private AprilTagProcessor aprilTag;
     private VisionPortal visionPortal;
+    private ArducamExposure exposure;
+    private String initError;
 
     public void init(HardwareMap hardwareMap) {
         init(hardwareMap, DEFAULT_CAMERA_RESOLUTION);
@@ -42,32 +45,53 @@ public class AprilTagVision {
 
     public void init(HardwareMap hardwareMap, Size resolution) {
 
-        aprilTag = new AprilTagProcessor.Builder()
-                .setTagLibrary(AprilTagGameDatabase.getCurrentGameTagLibrary())
-                .setOutputUnits(DistanceUnit.INCH, AngleUnit.DEGREES)
-                .build();
-
+        close();
+        initError = null;
         try {
-            VisionPortal.Builder portal = new VisionPortal.Builder()
-                    .setCamera(hardwareMap.get(WebcamName.class, "AprilTag Cam"))
-                    .addProcessor(aprilTag);
-            if (resolution != null) {
-                portal.setCameraResolution(resolution);
+            WebcamName camera = hardwareMap.tryGet(WebcamName.class, CAMERA_NAME);
+            if (camera == null || !camera.isAttached()) {
+                initError = camera == null ? "Not configured" : "Disconnected";
+                return;
             }
+            aprilTag = new AprilTagProcessor.Builder()
+                    .setTagLibrary(AprilTagGameDatabase.getCurrentGameTagLibrary())
+                    .setOutputUnits(DistanceUnit.INCH, AngleUnit.DEGREES)
+                    .build();
+            exposure = new ArducamExposure();
+            VisionPortal.Builder portal = new VisionPortal.Builder()
+                    .setCamera(camera)
+                    .setStreamFormat(VisionPortal.StreamFormat.YUY2)
+                    .addProcessor(exposure)
+                    .addProcessor(aprilTag);
+            if (resolution != null) portal.setCameraResolution(resolution);
             visionPortal = portal.build();
-        } catch (Exception e) {
-            visionPortal = null;
+        } catch (RuntimeException e) {
+            initError = "Open failed: " + e.getClass().getSimpleName();
+            close();
         }
     }
 
+    private boolean streaming() {
+        if (getCameraState() != VisionPortal.CameraState.STREAMING) return false;
+        exposure.update(visionPortal);
+        return true;
+    }
+
+    public String getCameraStatus() {
+        return CAMERA_NAME + " / " + (initError == null ? getCameraState().toString() : initError);
+    }
+
+    public String getExposureStatus() {
+        return exposure == null ? "Unavailable" : exposure.status();
+    }
+
     public List<AprilTagDetection> getDetections() {
-        if (aprilTag == null) return Collections.emptyList();
-        return aprilTag.getDetections();
+        return streaming() ? aprilTag.getDetections() : Collections.emptyList();
     }
 
     /** Detections from a frame not returned before, or null when no new frame has been processed. */
     public List<AprilTagDetection> getFreshDetections() {
-        if (aprilTag == null) return null;
+        if (!streaming()) return null;
         return aprilTag.getFreshDetections();
     }
 
@@ -107,8 +131,10 @@ public class AprilTagVision {
     }
 
     public void close() {
-        if (visionPortal != null) {
-            visionPortal.close();
-        }
+        VisionPortal portal = visionPortal;
+        visionPortal = null;
+        aprilTag = null;
+        exposure = null;
+        if (portal != null) portal.close();
     }
 }

@@ -8,6 +8,8 @@ import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 
 import org.firstinspires.ftc.robotcore.external.stream.CameraStreamSource;
+import org.firstinspires.ftc.teamcode.pedro.procedures.AutoAim;
+import org.firstinspires.ftc.teamcode.pedro.procedures.HiveTracker;
 import org.firstinspires.ftc.teamcode.robot.teleops.AprilTagTargets;
 import org.firstinspires.ftc.teamcode.robot.teleops.AprilTagVision;
 import org.firstinspires.ftc.vision.apriltag.AprilTagDetection;
@@ -19,11 +21,13 @@ import java.util.List;
 @TeleOp(name = "AprilTag Test", group = "Vision")
 public class AprilTagTestOpMode extends LinearOpMode {
 
-    // Set before INIT. The Logitech C270 uses the SDK's built-in calibration at the default size.
+    // Set before INIT. The Arducam uses 640 x 480 YUY2 by default.
     public static int CAMERA_WIDTH = AprilTagVision.DEFAULT_CAMERA_RESOLUTION.getWidth();
     public static int CAMERA_HEIGHT = AprilTagVision.DEFAULT_CAMERA_RESOLUTION.getHeight();
 
     private final AprilTagVision vision = new AprilTagVision();
+    private final HiveTracker red = new HiveTracker(AutoAim.Alliance.RED);
+    private final HiveTracker blue = new HiveTracker(AutoAim.Alliance.BLUE);
 
     @Override
     public void runOpMode() {
@@ -59,10 +63,17 @@ public class AprilTagTestOpMode extends LinearOpMode {
     }
 
     private void showDetections(Size resolution) {
+        List<AprilTagDetection> fresh = vision.getFreshDetections();
+        long now = System.nanoTime();
+        red.update(now, vision.getCameraState(), fresh);
+        blue.update(now, vision.getCameraState(), fresh);
         List<AprilTagDetection> detections = vision.getDetections();
         telemetry.addData("Requested Resolution", "%d x %d",
                 resolution.getWidth(), resolution.getHeight());
-        telemetry.addData("Camera State", vision.getCameraState());
+        telemetry.addData("Camera", vision.getCameraStatus());
+        telemetry.addData("YUY2 exposure", vision.getExposureStatus());
+        telemetry.addData("Red HIVE", red.status());
+        telemetry.addData("Blue HIVE", blue.status());
         telemetry.addData("Camera FPS", "%.1f", vision.getFps());
         telemetry.addData("AprilTag Detections", detections.size());
 

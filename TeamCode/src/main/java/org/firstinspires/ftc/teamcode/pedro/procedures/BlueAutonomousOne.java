@@ -24,7 +24,7 @@ public class BlueAutonomousOne extends PedroAutonomousBase {
     private final Pose point4 = poses.of(125.9449, 94.0488, 0);
     private final Pose point5 = poses.of(128.7, 94.05, 0);
     private final Pose point6 = poses.of(110.0331, 20.3941, 0);
-    private final Pose point7 = poses.of(131.5864, 43.3546, 0);
+    private final Pose point7 = poses.of(131.5864, 44.3546, 0);
 
 
     @Override protected AutoAim.Alliance alliance() { return AutoAim.Alliance.BLUE; }
@@ -43,7 +43,7 @@ public class BlueAutonomousOne extends PedroAutonomousBase {
                 waitMs(4000),
                 drive(path4()),
                 intaking(path5()),
-                waitMs(5000),
+                waitMs(3000),
                 drive(path6()),
                 waitMs(4000),
                 shoot(),
