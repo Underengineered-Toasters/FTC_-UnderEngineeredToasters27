@@ -301,11 +301,7 @@ public class Robot {
 
     /** Deploys/retracts the flower ramp. */
     public void setFlowerRampDeployed(boolean deployed) {
-        if (deployed && isMatchLoaderTouchPressed()) {
-            setFlowerRampPosition((FLOWER_RAMP_RETRACTED));
-        } else {
-            setFlowerRampPosition(deployed ? FLOWER_RAMP_DEPLOYED : FLOWER_RAMP_RETRACTED);
-        }
+        setFlowerRampPosition(deployed ? FLOWER_RAMP_DEPLOYED : FLOWER_RAMP_RETRACTED);
     }
 
     private void setFlowerRampPosition(double position) {
@@ -323,12 +319,6 @@ public class Robot {
     }
 
     public void update() {
-        // If match loader is down and touches the sensor, automatically halt/retract to protect servo
-        if (isMatchLoaderTouchPressed()) {
-            if (flowerRampServo1 != null && flowerRampServo1.getPosition() > 0.1) {
-                setFlowerRampPosition(FLOWER_RAMP_RETRACTED);
-            }
-        }
     }
 
     public List<AprilTagDetection> getAprilTagDetections() {

@@ -21,10 +21,10 @@ public class DualShooterKinematicsCustomInputsTest {
         KinematicsModel shotOne = new KinematicsModel(
                 new Vector2d(83.5, 131.5), new Vector2d(83.5, 86.5), 59.55, 12, 60.0);
         KinematicsModel shotTwo = new KinematicsModel(
-                new Vector2d(83.5, 131.5), new Vector2d(83.5, 86.5), 59.55, 12, 30.0);
+                new Vector2d(83.5, 131.5), new Vector2d(83.5, 86.5), 59.55, 12, 59.0);
         return new Object[][] {
                 //{"original sheet shot", shotOne, SHEET_GRAVITY, SHEET_SLIP, 3395.456611219688},
-                {"diagonal sheet shot", shotTwo, SHEET_GRAVITY, SHEET_SLIP, 3127.821289345818},
+                {"diagonal sheet shot", shotTwo, SHEET_GRAVITY, SHEET_SLIP, 3128.341857579021},
         };
     }
 
