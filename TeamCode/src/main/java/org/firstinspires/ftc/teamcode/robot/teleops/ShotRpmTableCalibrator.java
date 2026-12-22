@@ -50,9 +50,14 @@ public class ShotRpmTableCalibrator extends LinearOpMode {
             new RpmPowerLookupTable.Entry(2800, 0.594),
             new RpmPowerLookupTable.Entry(3000, 0.631)));
 
-    public static volatile double KP = 0.0002;
-    public static volatile double KI = 0.0;
-    public static volatile double KD = 0.0;
+    public static volatile double SHOOTER_1_KP = 0.003;
+    public static volatile double SHOOTER_1_KI = 0.00009;
+    public static volatile double SHOOTER_1_KD = 0.0;
+    public static volatile double SHOOTER_1_KF = 1.0;
+    public static volatile double SHOOTER_2_KP = 0.003;
+    public static volatile double SHOOTER_2_KI = 0.00009;
+    public static volatile double SHOOTER_2_KD = 0.0;
+    public static volatile double SHOOTER_2_KF = 1.0;
     public static volatile double MAX_I_ACCUM = 2000.0;
     public static volatile double LOWER_TARGET_RPM = 1000.0;
     public static volatile double HIGHER_TARGET_RPM = 2900.0;
@@ -64,8 +69,10 @@ public class ShotRpmTableCalibrator extends LinearOpMode {
 
     private boolean enabled = false;
     private boolean higherPresetSelected = false;
-    private double integralSum = 0.0;
-    private double lastMeasuredRpm = Double.NaN;
+    private double shooter1IntegralSum = 0.0;
+    private double shooter2IntegralSum = 0.0;
+    private double lastShooter1Rpm = Double.NaN;
+    private double lastShooter2Rpm = Double.NaN;
     private double lastFeedforwardPower = 0.0;
     private double lastOutputPower = 0.0;
     private String lastRecordedText = "None yet (press X to record)";
@@ -115,8 +122,9 @@ public class ShotRpmTableCalibrator extends LinearOpMode {
                         ? (higherPresetSelected ? HIGHER_TARGET_RPM : LOWER_TARGET_RPM)
                         : 0.0;
                 double targetRpm = Double.isFinite(requestedRpm) ? Math.max(0.0, requestedRpm) : 0.0;
-                // double measuredRpm = shooter.getPrimaryRPM();
-                double measuredRpm = shooter.getCurrentWheelRPM();
+                double shooter1Rpm = shooter.getMasterWheelRPM();
+                double shooter2Rpm = shooter.getFollowerWheelRPM();
+                double measuredRpm = (shooter1Rpm + shooter2Rpm) / 2.0;
 
                 /*
                 if (shoot) {
@@ -133,43 +141,29 @@ public class ShotRpmTableCalibrator extends LinearOpMode {
                 lastFeedforwardPower = Range.clip(
                         FF_TABLE.interpolatePower(targetRpm, 0.0), 0.0, 1.0);
 
-                double commandPower = 0.0;
                 boolean running = enabled && targetRpm > 0.0;
+                double shooter1Power = 0.0;
+                double shooter2Power = 0.0;
                 if (running) {
-                    if (Double.isFinite(measuredRpm)) {
-                        double error = targetRpm - measuredRpm;
-                        double requestedLimit = MAX_I_ACCUM;
-                        double integralLimit = Double.isFinite(requestedLimit)
-                                ? Math.max(0.0, requestedLimit)
-                                : 0.0;
-                        integralSum = Range.clip(
-                                integralSum + error * dt,
-                                -integralLimit,
-                                integralLimit
-                        );
-                        // Use measured speed so a target change does not create a derivative spike.
-                        double derivative = Double.isFinite(lastMeasuredRpm)
-                                ? (lastMeasuredRpm - measuredRpm) / dt
-                                : 0.0;
-                        lastMeasuredRpm = measuredRpm;
-
-                        double rawPower = lastFeedforwardPower
-                                + (KP * error)
-                                + (KI * integralSum)
-                                + (KD * derivative);
-                        commandPower = Range.clip(rawPower, 0.0, 1.0);
-                    } else {
-                        resetPidfState();
-                        commandPower = lastFeedforwardPower;
-                    }
+                    double requestedLimit = MAX_I_ACCUM;
+                    double integralLimit = Double.isFinite(requestedLimit)
+                            ? Math.max(0.0, requestedLimit)
+                            : 0.0;
+                    shooter1Power = calculateMotorPower(
+                            targetRpm, shooter1Rpm, dt, lastFeedforwardPower, integralLimit,
+                            SHOOTER_1_KP, SHOOTER_1_KI, SHOOTER_1_KD, SHOOTER_1_KF, true);
+                    shooter2Power = calculateMotorPower(
+                            targetRpm, shooter2Rpm, dt, lastFeedforwardPower, integralLimit,
+                            SHOOTER_2_KP, SHOOTER_2_KI, SHOOTER_2_KD, SHOOTER_2_KF, false);
                 } else {
                     resetPidfState();
                 }
 
-                shooter.setOpenLoopPower(commandPower);
+                shooter.setOpenLoopPower(shooter1Power, shooter2Power);
                 // intake.setPower(running ? Intake.INTAKE_IN : Intake.INTAKE_STOP);
                 // intake.setTransferRunning(running);
-                lastOutputPower = Math.abs(shooter.getMasterPower());
+                lastOutputPower = (Math.abs(shooter.getMasterPower())
+                        + Math.abs(shooter.getFollowerPower())) / 2.0;
 
                 if (gamepad1.x && !prevX) {
                     if (!Double.isFinite(measuredRpm)) {
@@ -185,6 +179,10 @@ public class ShotRpmTableCalibrator extends LinearOpMode {
                 }
                 prevY = gamepad1.y;
 
+                telemetry.addData("Shooter 1 measured RPM", "%.1f", shooter1Rpm);
+                telemetry.addData("Shooter 1 power", "%.3f", shooter.getMasterPower());
+                telemetry.addData("Shooter 2 measured RPM", "%.1f", shooter2Rpm);
+                telemetry.addData("Shooter 2 power", "%.3f", shooter.getFollowerPower());
                 publishTelemetry(targetRpm, measuredRpm, running);
                 telemetry.update();
             }
@@ -211,9 +209,45 @@ public class ShotRpmTableCalibrator extends LinearOpMode {
         }
     }
 
+    private double calculateMotorPower(
+            double targetRpm, double measuredRpm, double dt, double feedforwardPower,
+            double integralLimit, double kp, double ki, double kd, double kf,
+            boolean shooter1) {
+        if (!Double.isFinite(measuredRpm)) {
+            return Range.clip(feedforwardPower * finiteOr(kf, 1.0), 0.0, 1.0);
+        }
+
+        double error = targetRpm - measuredRpm;
+        double integral = shooter1 ? shooter1IntegralSum : shooter2IntegralSum;
+        integral = Range.clip(integral + error * dt, -integralLimit, integralLimit);
+        double previousRpm = shooter1 ? lastShooter1Rpm : lastShooter2Rpm;
+        double derivative = Double.isFinite(previousRpm) && dt > 0.0
+                ? (previousRpm - measuredRpm) / dt
+                : 0.0;
+        if (shooter1) {
+            shooter1IntegralSum = integral;
+            lastShooter1Rpm = measuredRpm;
+        } else {
+            shooter2IntegralSum = integral;
+            lastShooter2Rpm = measuredRpm;
+        }
+
+        double rawPower = feedforwardPower * finiteOr(kf, 1.0)
+                + finiteOr(kp, 0.0) * error
+                + finiteOr(ki, 0.0) * integral
+                + finiteOr(kd, 0.0) * derivative;
+        return Range.clip(rawPower, 0.0, 1.0);
+    }
+
+    private double finiteOr(double value, double fallback) {
+        return Double.isFinite(value) ? value : fallback;
+    }
+
     private void resetPidfState() {
-        integralSum = 0.0;
-        lastMeasuredRpm = Double.NaN;
+        shooter1IntegralSum = 0.0;
+        shooter2IntegralSum = 0.0;
+        lastShooter1Rpm = Double.NaN;
+        lastShooter2Rpm = Double.NaN;
     }
 
     private void recordEntry(double targetRpm, double measuredRpm) {
@@ -246,7 +280,10 @@ public class ShotRpmTableCalibrator extends LinearOpMode {
         telemetry.addData("Shooter Power", "%.3f", lastOutputPower);
         telemetry.addData("PIDF", Double.isFinite(measuredRpm) ? "Enabled" : "Disabled");
         telemetry.addData("FF Power", "%.3f", lastFeedforwardPower);
-        telemetry.addData("Gains", "P=%.6f I=%.6f D=%.9f", KP, KI, KD);
+        telemetry.addData("Shooter 1 PIDF", "P=%.6f I=%.6f D=%.9f F=%.3f",
+                SHOOTER_1_KP, SHOOTER_1_KI, SHOOTER_1_KD, SHOOTER_1_KF);
+        telemetry.addData("Shooter 2 PIDF", "P=%.6f I=%.6f D=%.9f F=%.3f",
+                SHOOTER_2_KP, SHOOTER_2_KI, SHOOTER_2_KD, SHOOTER_2_KF);
         telemetry.addData("Entries Recorded", table.size());
         telemetry.addData("Last Recorded", lastRecordedText);
 

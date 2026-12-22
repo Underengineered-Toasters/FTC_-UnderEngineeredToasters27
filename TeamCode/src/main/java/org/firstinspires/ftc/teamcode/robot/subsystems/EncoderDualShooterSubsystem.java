@@ -172,13 +172,23 @@ public class EncoderDualShooterSubsystem {
      * Clears any closed-loop target; do not call {@link #update()} while using this.
      */
     public void setOpenLoopPower(double power) {
-        double clamped = Double.isFinite(power) ? Math.max(-1.0, Math.min(1.0, power)) : 0.0;
+        setOpenLoopPower(power, power);
+    }
+
+    /** Drives the two belted motors independently at raw power, bypassing closed-loop update(). */
+    public void setOpenLoopPower(double masterPower, double followerPower) {
+        double clampedMaster = clampPower(masterPower);
+        double clampedFollower = clampPower(followerPower);
         targetWheelRPM = 0.0;
         integralSum = 0.0;
         lastError = 0.0;
         lastTime = timer.seconds();
-        masterMotor.setPower(clamped);
-        followerMotor.setPower(clamped);
+        masterMotor.setPower(clampedMaster);
+        followerMotor.setPower(clampedFollower);
+    }
+
+    private double clampPower(double power) {
+        return Double.isFinite(power) ? Math.max(-1.0, Math.min(1.0, power)) : 0.0;
     }
 
     public void stop() {
