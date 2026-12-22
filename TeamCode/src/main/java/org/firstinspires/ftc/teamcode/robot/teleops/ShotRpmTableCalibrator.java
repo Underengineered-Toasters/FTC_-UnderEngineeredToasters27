@@ -11,7 +11,7 @@ import com.qualcomm.robotcore.util.RobotLog;
 
 // import org.firstinspires.ftc.teamcode.robot.subsystems.ShooterSubsystem;
 import org.firstinspires.ftc.teamcode.robot.subsystems.EncoderDualShooterSubsystem;
-// import org.firstinspires.ftc.teamcode.robot.subsystems.Intake;
+import org.firstinspires.ftc.teamcode.robot.subsystems.Intake;
 // import org.firstinspires.ftc.teamcode.robot.subsystems.Loader;
 import org.firstinspires.ftc.teamcode.robot.subsystems.RpmPowerLookupTable;
 
@@ -94,12 +94,12 @@ public class ShotRpmTableCalibrator extends LinearOpMode {
         }
 
         ElapsedTime loopTimer = new ElapsedTime();
-        // Intake intake = new Intake();
+        Intake intake = new Intake();
         // Loader loader = new Loader();
 
         try {
             shooter.stop();
-            // intake.init(hardwareMap);
+            intake.init(hardwareMap);
             // loader.init(hardwareMap, telemetry);
             telemetry.addLine("Gamepad 1: A selects lower RPM, B selects higher RPM");
             telemetry.addLine("Left bumper stops shooter and feed");
@@ -160,8 +160,8 @@ public class ShotRpmTableCalibrator extends LinearOpMode {
                 }
 
                 shooter.setOpenLoopPower(shooter1Power, shooter2Power);
-                // intake.setPower(running ? Intake.INTAKE_IN : Intake.INTAKE_STOP);
-                // intake.setTransferRunning(running);
+                intake.setPower(running ? Intake.INTAKE_IN : Intake.INTAKE_STOP);
+                intake.setTransferRunning(running);
                 lastOutputPower = (Math.abs(shooter.getMasterPower())
                         + Math.abs(shooter.getFollowerPower())) / 2.0;
 
@@ -187,8 +187,8 @@ public class ShotRpmTableCalibrator extends LinearOpMode {
                 telemetry.update();
             }
         } finally {
-            // intake.setTransferRunning(false);
-            // intake.stopIntake();
+            intake.setTransferRunning(false);
+            intake.stopIntake();
             shooter.stop();
         }
     }
