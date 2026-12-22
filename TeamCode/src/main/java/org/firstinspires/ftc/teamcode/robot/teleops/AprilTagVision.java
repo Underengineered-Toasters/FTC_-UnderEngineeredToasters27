@@ -18,7 +18,7 @@ import java.util.List;
 public class AprilTagVision {
 
     public static final String CAMERA_NAME = "AprilTag Cam";
-    // The team's monochrome Arducam OV9281 produced black frames in MJPEG.
+    // The FTC SDK includes Logitech C270 lens calibration at this resolution.
     public static final Size DEFAULT_CAMERA_RESOLUTION = new Size(640, 480);
 
     public static final String RED_SCORING  = "RED SCORING";
@@ -36,7 +36,6 @@ public class AprilTagVision {
 
     private AprilTagProcessor aprilTag;
     private VisionPortal visionPortal;
-    private ArducamExposure exposure;
     private String initError;
 
     public void init(HardwareMap hardwareMap) {
@@ -57,11 +56,8 @@ public class AprilTagVision {
                     .setTagLibrary(AprilTagGameDatabase.getCurrentGameTagLibrary())
                     .setOutputUnits(DistanceUnit.INCH, AngleUnit.DEGREES)
                     .build();
-            exposure = new ArducamExposure();
             VisionPortal.Builder portal = new VisionPortal.Builder()
                     .setCamera(camera)
-                    .setStreamFormat(VisionPortal.StreamFormat.YUY2)
-                    .addProcessor(exposure)
                     .addProcessor(aprilTag);
             if (resolution != null) portal.setCameraResolution(resolution);
             visionPortal = portal.build();
@@ -72,17 +68,11 @@ public class AprilTagVision {
     }
 
     private boolean streaming() {
-        if (getCameraState() != VisionPortal.CameraState.STREAMING) return false;
-        exposure.update(visionPortal);
-        return true;
+        return getCameraState() == VisionPortal.CameraState.STREAMING;
     }
 
     public String getCameraStatus() {
         return CAMERA_NAME + " / " + (initError == null ? getCameraState().toString() : initError);
-    }
-
-    public String getExposureStatus() {
-        return exposure == null ? "Unavailable" : exposure.status();
     }
 
     public List<AprilTagDetection> getDetections() {
@@ -134,7 +124,6 @@ public class AprilTagVision {
         VisionPortal portal = visionPortal;
         visionPortal = null;
         aprilTag = null;
-        exposure = null;
         if (portal != null) portal.close();
     }
 }
