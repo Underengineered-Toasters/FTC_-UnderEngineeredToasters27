@@ -21,7 +21,7 @@ import java.util.List;
 @TeleOp(name = "AprilTag Test", group = "Vision")
 public class AprilTagTestOpMode extends LinearOpMode {
 
-    // Set before INIT. The Arducam uses 640 x 480 YUY2 by default.
+    // Set before INIT. The Logitech C270 uses the SDK's built-in calibration at the default size.
     public static int CAMERA_WIDTH = AprilTagVision.DEFAULT_CAMERA_RESOLUTION.getWidth();
     public static int CAMERA_HEIGHT = AprilTagVision.DEFAULT_CAMERA_RESOLUTION.getHeight();
 
@@ -71,7 +71,6 @@ public class AprilTagTestOpMode extends LinearOpMode {
         telemetry.addData("Requested Resolution", "%d x %d",
                 resolution.getWidth(), resolution.getHeight());
         telemetry.addData("Camera", vision.getCameraStatus());
-        telemetry.addData("YUY2 exposure", vision.getExposureStatus());
         telemetry.addData("Red HIVE", red.status());
         telemetry.addData("Blue HIVE", blue.status());
         telemetry.addData("Camera FPS", "%.1f", vision.getFps());
