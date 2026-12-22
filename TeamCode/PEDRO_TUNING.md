@@ -13,7 +13,7 @@
 | Path acceleration limit | `Double.POSITIVE_INFINITY` for each drive leg | `drive()` overrides the default 66.88 in/s² for that path |
 | Pinpoint hardware and pod model | `pinpoint`, goBILDA 4-Bar | `Constants.localizerConfig` |
 | X pod | `FORWARD`, **+5.2745 in** | `xPodDirection`, `xPodOffset` |
-| Y pod | `REVERSED`, **−0.232 in** | `yPodDirection`, `yPodOffset` |
+| Y pod | `FORWARD`, **−0.232 in** | `yPodDirection`, `yPodOffset` |
 
 ## Orientation and wiring
 

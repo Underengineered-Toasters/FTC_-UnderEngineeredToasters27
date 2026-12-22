@@ -54,7 +54,7 @@ public class RobotTeleOp extends LinearOpMode {
         telemetry.addLine("LB / RB       = Camera AprilTag Auto-Align");
         telemetry.addLine("D-Pad Left/Right = Rotate Turret 360°");
         telemetry.addLine("Left Trigger  = Run Intake (Port 2)");
-        telemetry.addLine("Right Trigger = Shoot (reverse) + Run Transfer");
+        telemetry.addLine("Right Trigger = Shoot (reverse) + Run Intake");
         telemetry.addData("Shooter Status", shooterStatus);
         telemetry.addLine("Y Button      = Toggle Intake Direction");
         telemetry.addLine("A Button      = Match Loader Servo DOWN 90°");
@@ -181,26 +181,15 @@ public class RobotTeleOp extends LinearOpMode {
             double shooterTrigger = Math.max(gamepad1.right_trigger, gamepad2.right_trigger);
             boolean buttonX       = gamepad1.x || gamepad2.x;
 
-            // SHOOTER AND TRANSFER CONTROL (Right Trigger)
+            // SHOOTER CONTROL (Right Trigger)
             boolean shootPressed = shooterTrigger > 0.05;
             robot.shooter.update();
-            robot.intakeSystem.setTransferRunning(shootPressed);
-
-            // INTAKE CONTROL (Left Trigger / Button X)
-            if (buttonX) {
-                // Direct Intake OUT
+            // Manual outtake takes priority over feeding the shooter.
+            boolean manualIntake = intakeTrigger > 0.05;
+            if (buttonX || (manualIntake && !intakeInDirection)) {
                 robot.intakeSystem.intakeOut();
-
-            } else if (intakeTrigger > 0.05) {
-                // Run Intake according to current toggle direction
-                if (intakeInDirection) {
-                    robot.intakeSystem.intakeIn();
-                } else {
-                    robot.intakeSystem.intakeOut();
-                }
-
             } else {
-                robot.intakeSystem.stopIntake();
+                robot.intakeSystem.setRunning(manualIntake || shootPressed);
             }
 
             robot.update();
@@ -249,7 +238,6 @@ public class RobotTeleOp extends LinearOpMode {
 
         robot.intakeSystem.stopIntake();
         stopShooter();
-        robot.intakeSystem.setTransferRunning(false);
         robot.turretSystem.stopTurret();
         robot.close();
     }

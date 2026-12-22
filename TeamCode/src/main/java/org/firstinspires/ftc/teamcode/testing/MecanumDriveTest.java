@@ -54,7 +54,7 @@ public class MecanumDriveTest extends LinearOpMode {
 
         try {
             while (opModeIsActive()) {
-                double forward = applyDeadband(-gamepad1.left_stick_y);
+                double forward = applyDeadband(gamepad1.left_stick_y);
                 double strafe = applyDeadband(gamepad1.left_stick_x);
                 double rotation = applyDeadband(gamepad1.right_stick_x);
 

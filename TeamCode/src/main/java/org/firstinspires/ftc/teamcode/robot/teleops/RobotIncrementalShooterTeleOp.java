@@ -207,7 +207,7 @@ public class RobotIncrementalShooterTeleOp extends LinearOpMode {
             double shooterTrigger = Math.max(gamepad1.right_trigger, gamepad2.right_trigger);
             boolean buttonX = gamepad1.x || gamepad2.x;
 
-            // SHOOTER AND TRANSFER CONTROL (Right Trigger)
+            // SHOOTER CONTROL (Right Trigger)
             boolean up = gamepad1.dpad_up || gamepad2.dpad_up;
             boolean down = gamepad1.dpad_down || gamepad2.dpad_down;
             boolean shootPressed = shooterTrigger > 0.05;
@@ -252,23 +252,12 @@ public class RobotIncrementalShooterTeleOp extends LinearOpMode {
                 finalShooterPower = shooting ? targetRPM / fullPowerRPM : 0.0;
             }
 
-            robot.intakeSystem.setTransferRunning(shooting);
-
-            // INTAKE CONTROL (Left Trigger / Button X)
-            if (buttonX) {
-                // Direct Intake OUT
+            // Manual outtake takes priority over feeding the shooter.
+            boolean manualIntake = intakeTrigger > 0.05;
+            if (buttonX || (manualIntake && !intakeInDirection)) {
                 robot.intakeSystem.intakeOut();
-
-            } else if (intakeTrigger > 0.05) {
-                // Run Intake according to current toggle direction
-                if (intakeInDirection) {
-                    robot.intakeSystem.intakeIn();
-                } else {
-                    robot.intakeSystem.intakeOut();
-                }
-
             } else {
-                robot.intakeSystem.stopIntake();
+                robot.intakeSystem.setRunning(manualIntake || shooting);
             }
 
             robot.update();
@@ -342,7 +331,6 @@ public class RobotIncrementalShooterTeleOp extends LinearOpMode {
 
         robot.intakeSystem.stopIntake();
         stopShooter(shooter);
-        robot.intakeSystem.setTransferRunning(false);
         robot.turretSystem.stopTurret();
         robot.close();
     }

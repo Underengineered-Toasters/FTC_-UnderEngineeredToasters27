@@ -25,9 +25,9 @@ import java.util.Locale;
  * The PID gains, integral limit, and both target RPM presets can be edited live in FTC Dashboard.
  *
  * Controls (Gamepad 1):
- *  - A: Run shooter, intake, and transfer at the lower RPM preset
- *  - B: Run shooter, intake, and transfer at the higher RPM preset
- *  - Left bumper: Stop shooter, intake, and transfer
+ *  - A: Run shooter and intake at the lower RPM preset
+ *  - B: Run shooter and intake at the higher RPM preset
+ *  - Left bumper: Stop shooter and intake
  *  - X: Record current (target RPM, measured RPM) entry into the table
  *  - Y: Print full sorted Target RPM -> Measured RPM table to Logcat / Telemetry
  */
@@ -160,8 +160,7 @@ public class ShotRpmTableCalibrator extends LinearOpMode {
                 }
 
                 shooter.setOpenLoopPower(shooter1Power, shooter2Power);
-                intake.setPower(running ? Intake.INTAKE_IN : Intake.INTAKE_STOP);
-                intake.setTransferRunning(running);
+                intake.setRunning(running);
                 lastOutputPower = (Math.abs(shooter.getMasterPower())
                         + Math.abs(shooter.getFollowerPower())) / 2.0;
 
@@ -187,7 +186,6 @@ public class ShotRpmTableCalibrator extends LinearOpMode {
                 telemetry.update();
             }
         } finally {
-            intake.setTransferRunning(false);
             intake.stopIntake();
             shooter.stop();
         }
