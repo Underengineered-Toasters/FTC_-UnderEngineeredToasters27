@@ -4,7 +4,6 @@ import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
-import org.firstinspires.ftc.teamcode.robot.subsystems.Intake;
 import org.firstinspires.ftc.teamcode.robot.subsystems.Robot;
 import org.firstinspires.ftc.vision.apriltag.AprilTagDetection;
 
@@ -98,8 +97,7 @@ public class BasicAutonomous extends LinearOpMode {
         } else {
             telemetry.addLine("Step 1: shoot");
             telemetry.update();
-            robot.intakeSystem.setPower(Intake.INTAKE_IN);
-            robot.intakeSystem.setTransferRunning(true);
+            robot.intakeSystem.intakeIn();
             robot.loaderSystem.update(false, false);
             robot.shooter.setTargetRPM(SHOOT_RPM);
             sleepSec(SHOOT_WARMUP_SEC);

@@ -29,13 +29,7 @@ public abstract class CompetitionTeleOpBase extends LinearOpMode {
             robot.drive(forward, strafe, turn);
             telemetry.addData("Drive", "Fwd: %.2f, strafe: %.2f, turn: %.2f", forward, strafe, turn);
 
-            boolean intakeActive = gamepad1.left_trigger > DEAD_BAND;
-            robot.intakeSystem.setReversed(reversed);
-            if (intakeActive) robot.intakeSystem.intakeIn();
-            else robot.intakeSystem.stopIntake();
-            // Gamepad 1 right trigger operates the transfer independently of the intake.
-            boolean transferActive = gamepad1.right_trigger > DEAD_BAND;
-            robot.intakeSystem.setTransferRunning(transferActive);
+            boolean intakeActive = gamepad1.left_trigger > DEAD_BAND || gamepad1.right_trigger > DEAD_BAND;
             // Gamepad 2 B toggles the loader CRServo between stopped and active power.
             if (gamepad2.b && !prevLoaderB2) {
                 loaderActive = !loaderActive;
@@ -51,6 +45,7 @@ public abstract class CompetitionTeleOpBase extends LinearOpMode {
                 if (robot.shooter != null) robot.shooter.setReversed(reversed);
             }
             prevY1 = gamepad1.y;
+            robot.intakeSystem.setRunning(intakeActive);
             if (gamepad2.dpad_up && !prevUp) targetRpm += RPM_STEP;
             if (gamepad2.dpad_down && !prevDown) targetRpm = Math.max(0, targetRpm - RPM_STEP);
             prevUp = gamepad2.dpad_up; prevDown = gamepad2.dpad_down;
@@ -74,16 +69,16 @@ public abstract class CompetitionTeleOpBase extends LinearOpMode {
                     ? String.format("%s, power %.2f", loaderActive ? "ACTIVE" : "STOPPED",
                     robot.loaderSystem.getPower())
                     : "CRServo 'loader' not found in Robot Configuration");
-            telemetry.addData("Transfer", robot.intakeSystem.hasTransferMotor()
-                    ? (transferActive ? "RUNNING" : "stopped")
-                    : "motor 'transfer' not found in Robot Configuration");
+            telemetry.addData("Intake G1 LT / RT", robot.intakeSystem.isAvailable()
+                    ? (intakeActive ? "RUNNING" : "stopped")
+                    : "motor 'intake' not found in Robot Configuration");
             telemetry.addData("G1 Y reverse", reversed ? "ON" : "OFF");
             telemetry.addData("Turret", robot.turretSystem.isAvailable()
                     ? String.format("power %.2f", robot.turretSystem.getPower())
                     : "motor 'turret' not found in Robot Configuration");
             telemetry.addData("Automatic G2 Y", auto ? "ON" : "OFF"); telemetry.update();
         }
-        robot.drive(0, 0, 0); robot.intakeSystem.stopIntake(); robot.intakeSystem.setTransferRunning(false); robot.loaderSystem.setPower(Loader.REST_POWER); if (robot.shooter != null) robot.shooter.stop(); robot.turretSystem.stopTurret(); robot.close();
+        robot.drive(0, 0, 0); robot.intakeSystem.stopIntake(); robot.loaderSystem.setPower(Loader.REST_POWER); if (robot.shooter != null) robot.shooter.stop(); robot.turretSystem.stopTurret(); robot.close();
     }
     private void holdTurret() { int error = turretHold - robot.turretSystem.getCurrentPosition(); robot.turretSystem.setPower(Math.abs(error) < 8 ? 0 : Math.max(-HOLD_MAX, Math.min(HOLD_MAX, error * HOLD_KP))); }
     private static double dead(double value) { return Math.abs(value) < DEAD_BAND ? 0 : value; }
