@@ -10,14 +10,14 @@ import org.firstinspires.ftc.teamcode.robot.subsystems.Robot;
 public abstract class CompetitionTeleOpBase extends LinearOpMode {
     private static final double DEAD_BAND = .05, RPM_STEP = 100, HOLD_KP = .001, HOLD_MAX = .20;
     private final Robot robot = new Robot();
-    private boolean ramp, loaderActive, auto, reversed, prevA, prevB, prevY1, prevLoaderB2, prevY2, prevUp, prevDown;
+    private boolean ramp, loaderActive, auto, reversed, prevA, prevB, prevX1, prevY1, prevLoaderB2, prevY2, prevUp, prevDown;
     private double targetRpm = 2800;
     private int turretHold;
     protected abstract String alliance();
 
     @Override public final void runOpMode() {
         telemetry = new MultipleTelemetry(telemetry, FtcDashboard.getInstance().getTelemetry());
-        robot.init(hardwareMap, telemetry); turretHold = robot.turretSystem.getCurrentPosition();
+        robot.init(hardwareMap, telemetry); robot.initOdometry(hardwareMap); turretHold = robot.turretSystem.getCurrentPosition();
         telemetry.addLine(alliance() + " competition controls ready");
         telemetry.addLine("Drive build: FL FWD, FR REV, BL REV, BR FWD + stick remap v2"); // proves which code is deployed
         telemetry.update(); waitForStart();
@@ -39,6 +39,7 @@ public abstract class CompetitionTeleOpBase extends LinearOpMode {
             prevLoaderB2 = gamepad2.b;
             if (gamepad1.a && !prevA) { ramp = !ramp; robot.setFlowerRampDeployed(ramp); } prevA = gamepad1.a;
             if (gamepad1.b && !prevB) robot.setPose(0, 0, 0); prevB = gamepad1.b;
+            if (gamepad1.x && !prevX1) robot.resetOdometryXY(); prevX1 = gamepad1.x;
             if (gamepad1.y && !prevY1) {
                 reversed = !reversed;
                 robot.intakeSystem.setReversed(reversed);
@@ -63,7 +64,10 @@ public abstract class CompetitionTeleOpBase extends LinearOpMode {
             } else {
                 telemetry.addLine("Flower ramp servo 'flowerRamp1' NOT FOUND");
             }
-            telemetry.addData("Odom reset G1 B", "X %.1f Y %.1f", robot.getFieldX(), robot.getFieldY());
+            telemetry.addData("Odom (G1 X zeroes X/Y, B also heading)", robot.isOdometryReady()
+                    ? String.format("X %.1f Y %.1f H %.1f", robot.getFieldX(), robot.getFieldY(),
+                    Math.toDegrees(robot.getHeadingRadians()))
+                    : "'pinpoint' not found in Robot Configuration");
             telemetry.addData("Shooter G2 A / D-pad", "%.0f RPM", targetRpm);
             telemetry.addData("Loader G2 B", robot.loaderSystem.isAvailable()
                     ? String.format("%s, power %.2f", loaderActive ? "ACTIVE" : "STOPPED",

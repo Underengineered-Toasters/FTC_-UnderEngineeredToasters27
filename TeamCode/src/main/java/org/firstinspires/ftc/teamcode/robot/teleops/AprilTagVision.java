@@ -96,7 +96,13 @@ public class AprilTagVision {
     }
 
     public AprilTagDetection findTagInGroup(int[] tagIds) {
-        for (AprilTagDetection detection : getDetections()) {
+        return findInGroup(getDetections(), tagIds);
+    }
+
+    /** First detection with a pose that belongs to tagIds; null detections means no new frame. */
+    public static AprilTagDetection findInGroup(List<AprilTagDetection> detections, int[] tagIds) {
+        if (detections == null) return null;
+        for (AprilTagDetection detection : detections) {
             if (detection.ftcPose != null) {
                 for (int id : tagIds) {
                     if (AprilTagTargets.matchesId(detection, id)) {

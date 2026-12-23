@@ -212,7 +212,8 @@ public final class AutoMechanisms {
 
     boolean isShooting() { return shooting; }
     boolean isFeeding() { return feeding; }
-    boolean isIntaking() { return intaking && intake != null; }
+    // The intake is commented out above. Restore "intaking && intake != null" along with it.
+    boolean isIntaking() { return false; }
 
     /**
      * Shooting needs a configured shooter (shooter1 + shooter2 dual motor or fallback single servo).

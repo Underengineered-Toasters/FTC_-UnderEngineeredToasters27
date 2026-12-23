@@ -1,6 +1,8 @@
 package org.firstinspires.ftc.teamcode.robot.subsystems;
 
 import com.acmerobotics.dashboard.config.Config;
+import com.pedropathing.math.Pose;
+import com.pedropathing.revhub.localizers.PinpointLocalizer;
 import com.qualcomm.hardware.rev.RevHubOrientationOnRobot;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
@@ -70,6 +72,9 @@ public class Robot {
     // Measured by the team's Pedro Two Wheel AutoTune procedure.
     public static final double FORWARD_TICKS_TO_INCHES = 0.0016335172015208453;
     public static final double STRAFE_TICKS_TO_INCHES  = 0.0018013083543485444;
+
+    /** Pinpoint odometry; null until initOdometry() finds the device. */
+    private PinpointLocalizer odometry;
 
     private double fieldX = 0.0;                // inches, Pedro frame (0 = left edge of the field)
     private double fieldY = 0.0;                // inches, Pedro frame (0 = bottom edge of the field)
@@ -179,6 +184,23 @@ public class Robot {
 
     }
 
+    /**
+     * Starts Pinpoint odometry at (0, 0, 0). Keep the robot still: this recalibrates its IMU.
+     * Opt-in, so OpModes that create their own Pedro Follower do not open the Pinpoint twice.
+     */
+    public void initOdometry(HardwareMap hardwareMap) {
+        try {
+            odometry = new PinpointLocalizer(hardwareMap, Constants.localizerConfig);
+        } catch (RuntimeException e) {
+            odometry = null; // Driving still works without the Pinpoint.
+        }
+        setPose(0, 0, 0);
+    }
+
+    public boolean isOdometryReady() {
+        return odometry != null;
+    }
+
     /** True while the forward (Y) odometry pod is reporting movement. */
     public boolean isForwardPodMoving() {
         return forwardPodMoving;
@@ -205,6 +227,9 @@ public class Robot {
 
     /** Current heading in radians, Pedro convention (0 = facing +x, counterclockwise positive). */
     public double getHeadingRadians() {
+        if (odometry != null) {
+            return normalizeRadians(odometry.state().pose().heading());
+        }
         if (imu == null) {
             return normalizeRadians(headingOffsetRadians);
         }
@@ -243,6 +268,9 @@ public class Robot {
         fieldX = x;
         fieldY = y;
         distanceTraveled = 0.0;
+        if (odometry != null) {
+            odometry.setPose(new Pose(x, y, headingRadians));
+        }
 
         if (imu != null) {
             double yaw = imu.getRobotYawPitchRollAngles().getYaw(AngleUnit.RADIANS);
@@ -251,6 +279,11 @@ public class Robot {
             headingOffsetRadians = normalizeRadians(headingRadians);
         }
 
+    }
+
+    /** Zeroes odometry X and Y where the robot stands now, keeping its heading. */
+    public void resetOdometryXY() {
+        setPose(0, 0, getHeadingRadians());
     }
 
     private static double normalizeRadians(double radians) {
@@ -318,7 +351,14 @@ public class Robot {
         return flowerRampServo1 != null ? flowerRampServo1.getPosition() : Double.NaN;
     }
 
+    /** Call once per loop. Refreshes the field position when Pinpoint odometry is running. */
     public void update() {
+        if (odometry == null) return;
+        odometry.update();
+        Pose pose = odometry.state().pose();
+        distanceTraveled += Math.hypot(pose.x() - fieldX, pose.y() - fieldY);
+        fieldX = pose.x();
+        fieldY = pose.y();
     }
 
     public List<AprilTagDetection> getAprilTagDetections() {

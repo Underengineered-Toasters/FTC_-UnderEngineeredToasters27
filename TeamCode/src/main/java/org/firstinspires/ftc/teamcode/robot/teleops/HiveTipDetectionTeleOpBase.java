@@ -1,165 +1,151 @@
 package org.firstinspires.ftc.teamcode.robot.teleops;
 
 import com.acmerobotics.dashboard.FtcDashboard;
-import com.pedropathing.follower.Follower;
-import com.pedropathing.math.Pose;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
-import com.qualcomm.robotcore.hardware.DcMotor;
-import org.firstinspires.ftc.vision.apriltag.AprilTagDetection;
-import org.firstinspires.ftc.teamcode.pedro.Constants;
 import org.firstinspires.ftc.teamcode.robot.subsystems.Robot;
+import org.firstinspires.ftc.vision.VisionPortal;
+import org.firstinspires.ftc.vision.apriltag.AprilTagDetection;
 
 import java.util.List;
 
-/** Aiming-only test. Camera yaw drives turret power, and encoder ticks report turret motion. */
+/**
+ * Aiming-only test. Odometry alone decides where the turret points, with or without the camera.
+ * The turret stops only while the camera currently sees the targeted cell and reads it TIPPED.
+ */
 abstract class HiveTipDetectionTeleOpBase extends LinearOpMode {
-    private static final double KP = 0.012;
-    private static final double MAX_POWER = 0.30;
-    private static final double MIN_POWER = 0.08;
-    private static final double AIM_TOLERANCE_DEGREES = 2.0;
-    private static final double CAMERA_ODOMETRY_AGREEMENT_DEGREES = 12.0;
-    private static final double COUNTS_PER_MOTOR_REV = 28.0;
-    private static final double SHOOTER_OFFSET_X_INCHES = 9.0;
-    private static final double SHOOTER_OFFSET_Y_INCHES = 9.0;
-    private static final double TURRET_GEAR_RATIO = 110.0 / 20.0;
     private static final double DRIVE_DEAD_BAND = 0.05;
 
-    protected abstract int[] allianceHiveTagIds();
+    /** Tip history for one cell. The two cells of a hive tilt opposite ways, so keep them apart. */
+    private static final class Cell {
+        final int[] tagIds;
+        final HiveTipDetector detector = new HiveTipDetector();
+        HiveTipDetector.State lastKnown = HiveTipDetector.State.UNKNOWN;
+        double tiltDeg = Double.NaN;
+
+        Cell(int[] tagIds) { this.tagIds = tagIds; }
+
+        void update(long now, VisionPortal.CameraState camera, List<AprilTagDetection> fresh) {
+            AprilTagDetection tag = AprilTagVision.findInGroup(fresh, tagIds);
+            HiveTipDetector.Sample sample = tag == null ? null : new HiveTipDetector.Sample(
+                    tag.ftcPose.pitch, tag.ftcPose.roll, tag.ftcPose.yaw,
+                    tag.frameAcquisitionNanoTime);
+            HiveTipDetector.State state = detector.update(now,
+                    camera == VisionPortal.CameraState.STREAMING,
+                    camera == VisionPortal.CameraState.ERROR,
+                    fresh != null, sample).state;
+            // The detector forgets on a stale frame or camera dropout; the last check still stands.
+            if (state != HiveTipDetector.State.UNKNOWN) lastKnown = state;
+            if (sample != null) tiltDeg = HiveTipDetector.tilt(sample);
+        }
+    }
+
+    /** Tags on the cell nearest the audience. */
+    protected abstract int[] audienceTagIds();
+    /** Tags on the cell farthest from the audience. */
+    protected abstract int[] scoringTagIds();
+    protected abstract double hiveX();
     protected abstract String allianceName();
 
     @Override public final void runOpMode() {
         Robot robot = new Robot();
         robot.init(hardwareMap, telemetry);
-        Follower odometry = Constants.create(hardwareMap);
-        odometry.setPose(new Pose(0, 0, 0));
-        odometry.update();
+        robot.initOdometry(hardwareMap);
         FtcDashboard dashboard = FtcDashboard.getInstance();
         boolean streamStarted = robot.vision.getCameraSource() != null;
         if (streamStarted) {
             dashboard.startCameraStream(robot.vision.getCameraSource(), 15);
         }
-        DcMotor turret = hardwareMap.tryGet(DcMotor.class, "turret");
-        if (turret != null) {
-            turret.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
-            turret.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
-            turret.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
-        }
+        Cell audienceCell = new Cell(audienceTagIds());
+        Cell scoringCell = new Cell(scoringTagIds());
 
         telemetry.addLine(allianceName() + " hive aim test");
-        telemetry.addLine("Drive: Gamepad 1 left stick moves, right stick turns. B resets odometry.");
-        telemetry.addLine("Turret forward position is zero. Aim starts automatically when hive tags are seen.");
-        telemetry.addData("Turret", turret == null ? "motor 'turret' not found" : "ready");
+        telemetry.addLine("Start in the red-side audience corner, facing the blue wall, turret forward.");
+        telemetry.addLine("Drive: Gamepad 1 sticks. X resets odometry X/Y. B resets X/Y and heading.");
+        telemetry.addLine("The turret moves as soon as you press start.");
+        telemetry.addData("Turret", robot.turretSystem.isAvailable() ? "ready" : "motor 'turret' not found");
+        telemetry.addData("Odometry", robot.isOdometryReady() ? "ready" : "'pinpoint' not found; no aiming");
         telemetry.update();
         waitForStart();
+        // Discard any nudge between init and start.
+        if (opModeIsActive()) robot.setPose(0, 0, 0);
 
-        boolean previousReset = false;
+        boolean previousX = false;
+        boolean previousB = false;
         while (opModeIsActive()) {
             double forward = deadBand(-gamepad1.left_stick_y);
             double strafe = deadBand(gamepad1.left_stick_x);
             double turn = deadBand(gamepad1.right_stick_x);
             robot.drive(forward, strafe, turn);
 
-            boolean resetPressed = gamepad1.b;
-            if (resetPressed && !previousReset) {
-                odometry.setPose(new Pose(0, 0, 0));
-            }
-            previousReset = resetPressed;
+            if (gamepad1.x && !previousX) robot.resetOdometryXY();
+            previousX = gamepad1.x;
+            if (gamepad1.b && !previousB) robot.setPose(0, 0, 0);
+            previousB = gamepad1.b;
+            robot.update();
 
-            odometry.update();
-            Pose robotPose = odometry.pose();
-            List<AprilTagDetection> detections = robot.getAprilTagDetections();
-            AprilTagDetection target = robot.vision.findTagInGroup(allianceHiveTagIds());
-            double yaw = Double.NaN;
-            double targetPower = 0.0;
-            int ticks = turret == null ? 0 : turret.getCurrentPosition();
-            double turretAngle = ticks * 360.0 / (COUNTS_PER_MOTOR_REV * TURRET_GEAR_RATIO);
-            double targetAngle = Double.NaN;
-            double angleError = Double.NaN;
+            long now = System.nanoTime();
+            VisionPortal.CameraState camera = robot.vision.getCameraState();
+            List<AprilTagDetection> fresh = robot.vision.getFreshDetections();
+            audienceCell.update(now, camera, fresh);
+            scoringCell.update(now, camera, fresh);
 
-            double headingRadians = robotPose.heading();
-            double headingDegrees = Math.toDegrees(headingRadians);
-            double shooterX = robotPose.x()
-                    + SHOOTER_OFFSET_X_INCHES * Math.cos(headingRadians)
-                    - SHOOTER_OFFSET_Y_INCHES * Math.sin(headingRadians);
-            double shooterY = robotPose.y()
-                    + SHOOTER_OFFSET_X_INCHES * Math.sin(headingRadians)
-                    + SHOOTER_OFFSET_Y_INCHES * Math.cos(headingRadians);
-            boolean nearHive = robotPose.y() < 44.42;
-            double hiveX = allianceName().equals("Blue") ? 59.25 : 84.25;
-            double hiveY = nearHive ? 53.42 : 90.57;
-            double odometryFieldAngle = Math.toDegrees(Math.atan2(hiveY - shooterY, hiveX - shooterX));
-            double odometryTurretTarget = normalizeDegrees(odometryFieldAngle - headingDegrees);
-            double cameraFieldAngle = Double.NaN;
-            double cameraOdometryError = Double.NaN;
-            boolean sourcesAgree = false;
+            double x = robot.getFieldX();
+            double y = robot.getFieldY();
+            double heading = robot.getHeadingRadians();
+            boolean audience = HiveTurretAim.targetsAudienceCell(y);
+            Cell cell = audience ? audienceCell : scoringCell;
+            double hiveX = hiveX();
+            double hiveY = audience ? HiveTurretAim.AUDIENCE_CELL_Y : HiveTurretAim.SCORING_CELL_Y;
+            double[] pivot = HiveTurretAim.pivot(x, y);
+            double hiveDirection = HiveTurretAim.robotRelativeDeg(pivot, hiveX, hiveY, heading);
+            double turretTarget = HiveTurretAim.turretTargetDeg(hiveDirection);
+            int ticks = robot.turretSystem.getCurrentPosition();
+            double turretAngle = HiveTurretAim.turretAngleDeg(ticks);
 
-            if (target != null && target.ftcPose != null && turret != null) {
-                yaw = target.ftcPose.bearing;
-                // Bearing is treated as CCW-positive, matching Pedro's field heading.
-                cameraFieldAngle = normalizeDegrees(headingDegrees + yaw);
-                cameraOdometryError = normalizeDegrees(cameraFieldAngle - odometryFieldAngle);
-                sourcesAgree = Math.abs(cameraOdometryError) <= CAMERA_ODOMETRY_AGREEMENT_DEGREES;
-                if (sourcesAgree) {
-                    targetAngle = odometryTurretTarget;
-                    angleError = normalizeDegrees(targetAngle - turretAngle);
-                    if (Math.abs(angleError) > AIM_TOLERANCE_DEGREES) {
-                        targetPower = Math.copySign(
-                                Math.min(MAX_POWER, Math.max(MIN_POWER, Math.abs(angleError) * KP)),
-                                angleError);
-                        turret.setPower(targetPower);
-                    } else {
-                        turret.setPower(0.0);
-                    }
-                } else {
-                    turret.setPower(0.0);
-                }
-            } else if (turret != null) {
-                turret.setPower(0.0);
-            }
+            AprilTagDetection tag = robot.vision.findTagInGroup(cell.tagIds);
+            // A remembered TIPPED reading must not block aiming once the tag is out of view.
+            boolean tipped = tag != null && cell.lastKnown == HiveTipDetector.State.TIPPED;
+            boolean aiming = robot.isOdometryReady() && !tipped;
+            double power = aiming ? HiveTurretAim.power(turretTarget, turretAngle) : 0.0;
+            robot.turretSystem.setPower(power);
 
-            telemetry.addData("Drive F/S/T", "%.2f / %.2f / %.2f", forward, strafe, turn);
-            telemetry.addData("Alliance", allianceName());
-            telemetry.addData("Odometry X", "%.1f in", robotPose.x());
-            telemetry.addData("Odometry Y", "%.1f in", robotPose.y());
-            telemetry.addData("Odometry heading (CCW from +X)", "%.1f deg", headingDegrees);
-            telemetry.addData("Shooter pivot X / Y", "%.1f / %.1f in", shooterX, shooterY);
-            telemetry.addData("Hive target X / Y", "%.1f / %.1f in", hiveX, hiveY);
-            telemetry.addData("Odometry turret target", "%.1f deg", odometryTurretTarget);
+            telemetry.addData("Aiming", !robot.isOdometryReady() ? "OFF: no odometry"
+                    : tipped ? "OFF: hive tipped" : power == 0.0 ? "ON TARGET" : "MOVING");
+            telemetry.addData("Hive last check", "%s (last tilt %.1f deg)", cell.lastKnown, cell.tiltDeg);
+            telemetry.addData("Target", "%s %s cell at %.1f / %.1f in", allianceName(),
+                    audience ? "audience" : "scoring", hiveX, hiveY);
+            telemetry.addData("Odometry X / Y", "%.1f / %.1f in", x, y);
+            telemetry.addData("Heading (CCW from +X)", "%.1f deg", Math.toDegrees(heading));
+            telemetry.addData("Turret pivot X / Y", "%.1f / %.1f in", pivot[0], pivot[1]);
+            telemetry.addData("Turret target / actual", "%.1f / %.1f deg", turretTarget, turretAngle);
+            telemetry.addData("Turret ticks / power", "%d / %.2f", ticks, power);
             telemetry.addData("Camera", robot.vision.getCameraStatus());
-            telemetry.addData("AprilTag detections", detections.size());
-            telemetry.addData("Hive tag", target == null ? "not visible" : AprilTagTargets.nameOf(target));
-            if (target != null && target.ftcPose != null) {
-                telemetry.addData("Angle to hive from camera", "%.1f deg", yaw);
-                telemetry.addData("Camera field angle", "%.1f deg", cameraFieldAngle);
-                telemetry.addData("Camera vs odometry error", "%.1f deg", cameraOdometryError);
-                telemetry.addData("Sources agree", sourcesAgree);
-                telemetry.addData("Turret target angle", "%.1f deg", targetAngle);
-                telemetry.addData("Turret angle error", "%.1f deg", angleError);
-                telemetry.addData("Range to hive", "%.1f in", target.ftcPose.range);
-            } else {
-                telemetry.addData("Angle to hive from camera", "no tag visible");
+            // Every detection, including other cells and the opponent's, to diagnose the camera.
+            StringBuilder seen = new StringBuilder();
+            for (AprilTagDetection detection : robot.getAprilTagDetections()) {
+                seen.append('[').append(AprilTagTargets.nameOf(detection)).append(']');
             }
-            if (turret != null) {
-                telemetry.addData("Turret encoder ticks", ticks);
-                telemetry.addData("Turret angle from init", "%.1f deg", turretAngle);
-                telemetry.addData("Turret power", "%.2f", targetPower);
+            telemetry.addData("All tags seen", seen.length() == 0 ? "none" : seen.toString());
+            if (tag == null) {
+                telemetry.addData("Hive tag", "not visible");
+            } else {
+                telemetry.addData("Hive tag", AprilTagTargets.nameOf(tag));
+                telemetry.addData("Camera bearing / range", "%.1f deg / %.1f in",
+                        tag.ftcPose.bearing, tag.ftcPose.range);
+                telemetry.addData("Tag pitch / roll / yaw", "%.1f / %.1f / %.1f deg",
+                        tag.ftcPose.pitch, tag.ftcPose.roll, tag.ftcPose.yaw);
             }
             telemetry.update();
             idle();
         }
 
         robot.drive(0, 0, 0);
-        if (turret != null) turret.setPower(0.0);
-        odometry.stop();
+        robot.turretSystem.stopTurret();
         if (streamStarted) dashboard.stopCameraStream();
         robot.close();
     }
 
     private static double deadBand(double value) {
         return Math.abs(value) < DRIVE_DEAD_BAND ? 0.0 : value;
-    }
-
-    private static double normalizeDegrees(double degrees) {
-        return ((degrees + 180.0) % 360.0 + 360.0) % 360.0 - 180.0;
     }
 }
