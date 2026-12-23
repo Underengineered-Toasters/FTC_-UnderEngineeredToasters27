@@ -15,7 +15,7 @@ import static com.pedropathing.ivy.groups.Groups.sequential;
 public class RedAutonomousTwo extends PedroAutonomousBase {
     private final PoseFactory poses = PoseFactory.degrees();
     private final Pose start = poses.of(61.7179, 136, 90);
-    private final Pose point1 = poses.of(63.718, 129, 90);
+    private final Pose point1 = poses.of(67.718, 129, 90);
     private final Pose point2 = poses.of(49.21, 129, 90);
     private final Pose point3 = poses.of(49.21, 129.2, 90);
     private final Pose point4 = poses.of(64.08, 127.74, 270);
@@ -32,19 +32,13 @@ public class RedAutonomousTwo extends PedroAutonomousBase {
         return sequential(
                 drive(path1()),
                 waitMs(3000),
-                shoot(),
-                waitMs(4000),
+                shoot(4.0),
                 drive(path2()),
-                intaking(path3()),
-                waitMs(3000),
-                shoot(),
-                waitMs(4000),
+                intaking(path3(), 2.0),
                 drive(path4()),
-                shoot(),
-                waitMs(4000),
+                shoot(4.0),
                 intaking(path5()),
-                shoot(),
-                waitMs(4000),
+                shoot(4.0),
                 drive(path6()));
     }
 
