@@ -43,8 +43,8 @@ public final class Constants {
     // TODO: confirm signs on the robot (spin-in-place test in OdometryCalibrationDrive).
     public static PinpointConfig localizerConfig = new PinpointConfig(c -> {
         c.name.set("pinpoint");
-        c.xPodOffset.set(5.2745);
-        c.yPodOffset.set(-0.232);
+        c.xPodOffset.set(-2.2475);
+        c.yPodOffset.set(-6.0830);
         c.xPodDirection.set(GoBildaPinpointDriver.EncoderDirection.REVERSED);
         c.yPodDirection.set(GoBildaPinpointDriver.EncoderDirection.FORWARD);
         c.podType.set(GoBildaPinpointDriver.GoBildaOdometryPods.goBILDA_4_BAR_POD);
@@ -60,7 +60,7 @@ public final class Constants {
         c.strafeTranslational.set(Controller.piecewise(secondaryStrafe).put(2.5, primaryStrafe));
         c.coast.set(Controller.proportionalFeedforward(0.010978350889324107));
         c.brake.set(Controller.proportionalFeedforward(0.008731598255925491));
-        c.headingFeedback.set(Controller.proportional(5.258721785960744));
+        c.headingFeedback.set(Controller.proportional(2.5));
         c.headingBrakeCoefficients.set(Vector2D.cartesian(0.05642143125655298, 0.0063829525363003695));
         c.linearBrakeCoefficients.set(Matrix.diag(0.10605894992901523, 0.08719146175596092));
         c.quadraticBrakeCoefficients.set(Matrix.diag(0.0014663966976606565, 0.0013837064502458813));

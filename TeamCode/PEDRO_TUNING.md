@@ -12,8 +12,8 @@
 | Path speed limit | 30 in/s | [PedroAutonomousBase.drive()](src/main/java/org/firstinspires/ftc/teamcode/pedro/procedures/PedroAutonomousBase.java) |
 | Path acceleration limit | `Double.POSITIVE_INFINITY` for each drive leg | `drive()` overrides the default 66.88 in/s² for that path |
 | Pinpoint hardware and pod model | `pinpoint`, goBILDA 4-Bar | `Constants.localizerConfig` |
-| X pod | `FORWARD`, **+5.2745 in** | `xPodDirection`, `xPodOffset` |
-| Y pod | `FORWARD`, **−0.232 in** | `yPodDirection`, `yPodOffset` |
+| X pod | `REVERSED`, **−2.4569 in** | `xPodDirection`, `xPodOffset` |
+| Y pod | `FORWARD`, **−5.7622 in** | `yPodDirection`, `yPodOffset` |
 
 ## Orientation and wiring
 
@@ -23,8 +23,8 @@ Use the intake-facing side as the robot's front. At **0°**, forward increases f
 |---|---|---|
 | Front left | `frontleft` | `REVERSE` |
 | Front right | `frontright` | `FORWARD` |
-| Back left | `backleft` | `FORWARD` |
-| Back right | `backright` | `REVERSE` |
+| Back left | `backleft` | `REVERSE` |
+| Back right | `backright` | `FORWARD` |
 
 The original positive forward command moved the robot backward. The off-course guard recorded ΔX = −1.1 in and ΔY = −0.1 in. Reversing all four Pedro motor directions produced the 19.7-inch forward run. [Robot.initDriveAndOdometry()](src/main/java/org/firstinspires/ftc/teamcode/robot/subsystems/Robot.java) still sets the opposite directions for its own callers. Verify those controls independently.
 
@@ -50,7 +50,7 @@ The 32.9% figure is a launch estimate. Short legs, curves, heading corrections a
 
 ## Pinpoint calibration history
 
-Offsets and displacement are in inches. The manual spin readings below started from a reset pose. The angles were the intended rotations. Exact final headings were not recorded for those manual trials.
+Offsets and displacement are in inches. The manual spins started from a reset pose. The earlier 90° and 180° entries use intended angles. The 181.90° entry uses the measured heading.
 
 | X offset | Y offset | Test | Reported displacement (ΔX, ΔY) | Drift |
 |---:|---:|---|---:|---:|
@@ -58,20 +58,22 @@ Offsets and displacement are in inches. The manual spin readings below started f
 | 5.9 | 1.0 | Manual 90° CCW | +0.067, −1.096 | 1.10 |
 | 5.9 | 1.0 | Powered 90° CCW | +0.148, −2.206 | 2.21 |
 | 5.9 | 1.0 | Manual 180° CCW | +2.464, +1.251 | 2.76 |
-| 5.2745 | −0.232 | Installed after the 180° trial | Pending | Pending |
+| 5.2745 | −0.232 | Manual 181.90° CCW | +10.801, +15.642 | 19.01 |
+| −2.4569 | −5.7622 | Estimated from the 181.90° trial | Pending | Pending |
 
 The powered turn started at (83.2821, 127.4863, 0°). The guard triggered at 85.4° with displayed drift of 2.0 inches. The final pose was (83.43, 125.28, 87.5°). The team observed no obvious sideways movement. The guard uses the estimated position, so record both physical and reported drift.
 
 ### How the latest offsets were estimated
 
-For a centered 180° spin from a zero pose, use the signed final displacement. Each wheel's mounting offset is measured across its travel axis, so the correction uses the opposite field coordinate.
+For a centered spin from a zero pose, use the signed final displacement and the measured counterclockwise heading change θ. The residual displacement is the rotation of the mounting error vector (Y pod error, X pod error) minus that original vector. Solving for the two offsets gives
 
 ```text
-new X pod offset = old X pod offset − ΔY / 2 = 5.9 − 1.251 / 2 =  5.2745 in
-new Y pod offset = old Y pod offset − ΔX / 2 = 1.0 − 2.464 / 2 = −0.2320 in
+k = cot(θ / 2) = cot(90.95°) ≈ −0.016582
+new X pod offset = old X pod offset − (ΔY + k × ΔX) / 2 ≈ −2.4569 in
+new Y pod offset = old Y pod offset − (ΔX − k × ΔY) / 2 ≈ −5.7622 in
 ```
 
-Use this shortcut only for a half-turn with the robot center fixed and correct encoder signs. A sliding center, a lifted pod or an incomplete turn affects the estimate. Check the physical mounting distances and repeat the spin before applying another correction.
+At exactly 180°, k is zero. The new estimates place the forward-measuring pod about 2.46 inches right of center and the strafe pod about 5.76 inches behind center. Check those distances against the hardware and repeat the centered spin in both directions before powered testing. A sliding center, lifted pod or incorrect encoder sign can skew the estimate.
 
 ## Field verification
 

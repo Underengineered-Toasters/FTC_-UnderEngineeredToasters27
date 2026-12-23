@@ -1,5 +1,7 @@
 package org.firstinspires.ftc.teamcode.pedro.procedures;
 
+import android.util.Log;
+
 import com.pedropathing.follower.Follower;
 import com.pedropathing.ivy.Command;
 import com.pedropathing.ivy.Scheduler;
@@ -9,8 +11,12 @@ import com.pedropathing.paths.Path;
 import com.pedropathing.revhub.drivetrains.Mecanum;
 import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
+import com.qualcomm.robotcore.hardware.DcMotorEx;
+import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.teamcode.pedro.Constants;
+
+import java.util.Locale;
 
 import static com.pedropathing.ivy.Scheduler.schedule;
 import static com.pedropathing.ivy.commands.Commands.conditional;
@@ -25,6 +31,7 @@ import static com.pedropathing.ivy.pedro.PedroCommands.follow;
 public abstract class PedroAutonomousBase extends LinearOpMode {
     private static final double DRIVE_SPEED_INCHES_PER_SECOND = 66.88;
 
+    private boolean brakingForMechanism;
     protected Follower follower;
     protected GoBildaPinpointDriver pinpoint;
     protected AutoMechanisms mechanisms;
@@ -81,7 +88,18 @@ public abstract class PedroAutonomousBase extends LinearOpMode {
         }
     }
 
+    private DcMotorEx[] getDiagnosticMotors() {
+        // Match Pedro's wheel power order: FL, FR, BL, BR.
+        DcMotorEx[] motors = new DcMotorEx[Constants.DRIVE_MOTOR_NAMES.length];
+        for (int i = 0; i < motors.length; i++) {
+            motors[i] = hardwareMap.get(DcMotorEx.class, Constants.DRIVE_MOTOR_NAMES[i]);
+        }
+        return motors;
+    }
+
     private String runArmed() {
+        final DcMotorEx[] diagnosticMotors = driveOnly() ? getDiagnosticMotors() : null;
+
         // Init loop: confirm both pods are alive before pressing start. Rolling a pod by hand should
         // change its tick count. Only the Pinpoint is polled here so no drive motors are commanded.
         while (opModeInInit()) {
@@ -127,12 +145,19 @@ public abstract class PedroAutonomousBase extends LinearOpMode {
                 previousAction = null;
             }
             long now = System.nanoTime();
-            if (stallDetector.stalled(path, follower.pose(), now)) {
+            PathStallDetector.Status status = updatePathMotion(stallDetector, now);
+            if (status == PathStallDetector.Status.STALLED) {
                 return String.format(java.util.Locale.US,
                         "AUTO STOPPED - STALL on path %d after %.1f s without motion. %.2f in remaining.",
                         pathNumber, PathStallDetector.TIMEOUT_SECONDS, follower.distanceToEndpoint());
             }
-            String action = actionLabel(follower.mode(), mechanisms, routine.done());
+            if (status == PathStallDetector.Status.SETTLED) {
+                telemetry.addData("Path settled", "%d within %.2f in", pathNumber,
+                        PathStallDetector.ENDPOINT_TOLERANCE_INCHES);
+                path = null;
+            }
+            String action = brakingForMechanism ? "BRAKING FOR MECHANISM"
+                    : actionLabel(follower.mode(), mechanisms, routine.done());
             if (!action.equals(previousAction)) {
                 previousAction = action;
                 actionStart = now;
@@ -140,6 +165,9 @@ public abstract class PedroAutonomousBase extends LinearOpMode {
             telemetry.addData("Auto action", "%s  %.1f s", action, (now - actionStart) / 1e9);
             Velocity velocity = follower.velocity();
             telemetry.addData("Field speed (in/s)", "X %+.1f  Y %+.1f", velocity.vx, velocity.vy);
+            if (brakingForMechanism) {
+                telemetry.addData("Turn rate (deg/s)", "%.1f", Math.toDegrees(velocity.omega));
+            }
             telemetry.addData("Follower mode", follower.mode());
             if (lastPath != null) {
                 Pose target = lastPath.endPose();
@@ -157,6 +185,21 @@ public abstract class PedroAutonomousBase extends LinearOpMode {
                 double[] powers = ((Mecanum) follower.drivetrain).wheelPowers;
                 telemetry.addData("Power FL FR BL BR", "%.3f %.3f %.3f %.3f",
                         powers[0], powers[1], powers[2], powers[3]);
+                if (diagnosticMotors != null && follower.mode() == Follower.Mode.FOLLOW) {
+                    Log.d("PedroDiagnostics", String.format(Locale.US,
+                            "FL=%.3f FR=%.3f BL=%.3f BR=%.3f " +
+                                    "X=%.2f Y=%.2f Heading=%.2f " +
+                                    "VX=%.2f VY=%.2f Remaining=%.2f " +
+                                    "FL_ticksPerSec=%.1f FR_ticksPerSec=%.1f " +
+                                    "BL_ticksPerSec=%.1f BR_ticksPerSec=%.1f",
+                            powers[0], powers[1], powers[2], powers[3],
+                            follower.pose().x(), follower.pose().y(),
+                            Math.toDegrees(follower.pose().heading()),
+                            velocity.vx, velocity.vy,
+                            follower.distanceToEndpoint(),
+                            diagnosticMotors[0].getVelocity(), diagnosticMotors[1].getVelocity(),
+                            diagnosticMotors[2].getVelocity(), diagnosticMotors[3].getVelocity()));
+                }
             }
             Scheduler.execute();
             telemetry.addData("x", "%.2f", follower.pose().x());
@@ -173,6 +216,46 @@ public abstract class PedroAutonomousBase extends LinearOpMode {
         return null;
     }
 
+    ElapsedTime newMechanismTimer() {
+        return new ElapsedTime();
+    }
+
+    /** Cancel endpoint corrections and wait for the chassis to stop before timing a shot or intake. */
+    private Command stopForMechanism() {
+        return Command.build()
+                .setStart(() -> {
+                    brakingForMechanism = true;
+                    follower.stop();
+                    follower.drivetrain.stop(true);
+                })
+                .setDone(() -> {
+                    Velocity v = follower.velocity();
+                    // Allow for Pinpoint noise while checking both translation and rotation.
+                    return Math.hypot(v.vx, v.vy) <= 0.5 && Math.abs(v.omega) <= Math.toRadians(3);
+                })
+                .setEnd(reason -> brakingForMechanism = false);
+    }
+
+    /** Stay braked for the full duration, even when the shooter or feed is unavailable. */
+    protected Command shoot(double seconds) {
+        if (!Double.isFinite(seconds) || seconds <= 0.0) return instant(() -> { });
+        ElapsedTime timer = newMechanismTimer();
+        Command timedShot = Command.build()
+                .setStart(() -> {
+                    timer.reset();
+                    mechanisms.startTimedShot();
+                })
+                .setExecute(() -> {
+                    // A feed cutoff stops the mechanisms without releasing the drivetrain.
+                    if (mechanisms.isShooting() && !mechanisms.canFeedTarget()) {
+                        mechanisms.endShot();
+                    }
+                })
+                .setDone(() -> timer.seconds() >= seconds)
+                .setEnd(reason -> mechanisms.endShot());
+        return sequential(stopForMechanism(), timedShot);
+    }
+
     /**
      * Stops in place and shoots at the nearest HIVE: spins up to the distance-table RPM while
      * the turret aims, waits for speed + aim + an UPRIGHT HIVE (or the timeout), then runs
@@ -180,6 +263,7 @@ public abstract class PedroAutonomousBase extends LinearOpMode {
      */
     protected Command shoot() {
         return sequential(
+                stopForMechanism(),
                 instant(() -> mechanisms.startShot()),
                 race(waitUntil(() -> mechanisms.shotDecided()),
                         waitMs(AutoMechanisms.READY_TIMEOUT_SECONDS * 1000.0)),
@@ -193,6 +277,16 @@ public abstract class PedroAutonomousBase extends LinearOpMode {
                 instant(() -> mechanisms.endShot()));
     }
 
+    // Run before Scheduler.execute() so Ivy can finish the current follow command normally.
+    PathStallDetector.Status updatePathMotion(PathStallDetector detector, long nowNanos) {
+        PathStallDetector.Status status = detector.update(follower.currentPath(), follower.pose(), nowNanos);
+        if (status == PathStallDetector.Status.SETTLED) {
+            follower.stop();
+            follower.drivetrain.stop();
+        }
+        return status;
+    }
+
     /** Use the same speed-limited launch for route legs and drive calibration. */
     protected Command drive(Path path) {
         // Limiting acceleration against measured speed left the robot stuck at ~1.4% power.
@@ -202,12 +296,25 @@ public abstract class PedroAutonomousBase extends LinearOpMode {
         ));
     }
 
-    /** Follows a path with the intake running, then turns the intake off. */
+    /** Keep collecting for the configured extra time after reaching the end of the path. */
     protected Command intaking(Path path) {
+        return intaking(path, AutoMechanisms.INTAKE_AFTER_PATH_SECONDS);
+    }
+
+    /** Keep the intake running for extraSeconds after this path only. Use zero to stop at arrival. */
+    protected Command intaking(Path path, double extraSeconds) {
+        Command start = instant(() -> mechanisms.setIntaking(true));
+        Command stop = instant(() -> mechanisms.setIntaking(false));
+        if (!Double.isFinite(extraSeconds) || extraSeconds <= 0.0) {
+            return sequential(start, drive(path), stop);
+        }
+        ElapsedTime timer = newMechanismTimer();
         return sequential(
-                instant(() -> mechanisms.setIntaking(true)),
+                start,
                 drive(path),
-                instant(() -> mechanisms.setIntaking(false)));
+                stopForMechanism(),
+                Command.build().setStart(timer::reset).setDone(() -> timer.seconds() >= extraSeconds),
+                stop);
     }
 
     // This describes the commanded action. Pinpoint speed shows the actual motion, even in HOLD.

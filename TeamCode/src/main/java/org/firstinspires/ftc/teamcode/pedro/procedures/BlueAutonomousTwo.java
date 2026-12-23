@@ -30,19 +30,13 @@ public class BlueAutonomousTwo extends PedroAutonomousBase {
         return sequential(
                 drive(path1()),
                 waitMs(3000),
-                shoot(),
-                waitMs(4000),
+                shoot(4.0),
                 drive(path2()),
-                intaking(path3()),
-                waitMs(3000),
-                shoot(),
-                waitMs(4000),
+                intaking(path3(), 2.0),
                 drive(path4()),
-                shoot(),
-                waitMs(4000),
+                shoot(4.0),
                 intaking(path5()),
-                shoot(),
-                waitMs(4000),
+                shoot(4.0),
                 drive(path6()));
     }
 

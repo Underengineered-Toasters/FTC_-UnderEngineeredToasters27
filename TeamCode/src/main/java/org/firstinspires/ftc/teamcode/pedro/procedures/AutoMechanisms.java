@@ -26,6 +26,9 @@ import java.util.List;
  */
 @Config
 public final class AutoMechanisms {
+    /** Keep collecting for this long after each intake path ends. Set before START. */
+    public static double INTAKE_AFTER_PATH_SECONDS = 1.0;
+
     // --- Shot sequencing (tunable live in FTC Dashboard) ---
     /** Shooter must be within this many RPM of target before feeding. */
     public static double READY_TOLERANCE_RPM = 80.0;
@@ -151,8 +154,16 @@ public final class AutoMechanisms {
                 || (shooterReady() && turretAimed() && hive.state() == HiveTipDetector.State.UPRIGHT);
     }
 
-    /** Called after shotDecided() or the timeout; decides whether to actually feed. */
-    public boolean shouldFeed() {
+    /** Timed shots feed from the start, including spin-up. */
+    void startTimedShot() {
+        if (!canFeedTarget()) return;
+        startShot();
+        feeding = true;
+        lastShot = "Feeding (timed)";
+    }
+
+    /** Hardware and HIVE checks shared by timed and readiness-based shots. */
+    boolean canFeedTarget() {
         if (!canShoot()) {
             lastShot = shooter == null
                     ? "Skipped: no shooter configured yet"
@@ -167,6 +178,12 @@ public final class AutoMechanisms {
             lastShot = "Skipped: HIVE not seen";
             return false;
         }
+        return true;
+    }
+
+    /** Called after shotDecided() or the timeout; decides whether to actually feed. */
+    public boolean shouldFeed() {
+        if (!canFeedTarget()) return false;
         boolean settled = shooterReady() && turretAimed();
         if (!settled && !FEED_IF_NOT_READY) {
             lastShot = "Skipped: not ready at timeout";
@@ -204,11 +221,7 @@ public final class AutoMechanisms {
     boolean isFeeding() { return feeding; }
     boolean isIntaking() { return intaking && intake != null; }
 
-    /**
-     * Shooting needs the "shooter" CRServo and the intake. Until the shooter is added to the
-     * robot configuration, every shot is skipped immediately and the routine just drives.
-     * Adding the device enables shooting with no code change.
-     */
+    /** Missing hardware disables firing. Timed shots still keep their full stationary interval. */
     public boolean canShoot() {
         return shooter != null && intake != null;
     }
@@ -230,7 +243,7 @@ public final class AutoMechanisms {
     }
 
     public void addTelemetry(Telemetry telemetry) {
-        telemetry.addData("Shooter", shooter == null ? "NOT INSTALLED (shots skipped)" : String.format(
+        telemetry.addData("Shooter", shooter == null ? "NOT INSTALLED (timed stops still apply)" : String.format(
                 "target %.0f / measured %.0f RPM%s", targetRpm, shooter.getPrimaryRPM(),
                 shooterReady() ? " READY" : ""));
         telemetry.addData("Intake", intake == null ? "NOT INSTALLED"

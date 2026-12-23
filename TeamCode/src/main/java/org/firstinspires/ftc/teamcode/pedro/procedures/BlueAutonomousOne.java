@@ -6,7 +6,6 @@ import com.pedropathing.ivy.Command;
 import com.pedropathing.math.Pose;
 import com.pedropathing.paths.Path;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
-import static com.pedropathing.ivy.commands.Commands.waitMs;
 
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 
@@ -16,13 +15,12 @@ import static com.pedropathing.ivy.groups.Groups.sequential;
 @Autonomous(name = "BlueAutonomousOne", group = "Autonomous")
 public class BlueAutonomousOne extends PedroAutonomousBase {
     private final PoseFactory poses = PoseFactory.degrees();
-    private final Pose start = poses.of(83.2821, 132, 0);
+    private final Pose start = poses.of(83.2821, 134.8, 0);
     private final Pose point1 = poses.of(83.2821, 130, 0);
-    private final Pose point2 = poses.of(132, 132, 0);
-    private final Pose point2Control1 = poses.of(104.9053, 133.098, 0);
+    private final Pose point2 = poses.of(132, 134.8, 0);
     private final Pose point3 = poses.of(126, 126, 0);
-    private final Pose point4 = poses.of(125.9449, 94.0488, 0);
-    private final Pose point5 = poses.of(128.7, 94.05, 0);
+    private final Pose point4 = poses.of(126.64, 94.63, 0);
+    private final Pose point5 = poses.of(129.81, 94.63, 0);
     private final Pose point6 = poses.of(110.0331, 20.3941, 0);
     private final Pose point7 = poses.of(131.5864, 44.3546, 0);
 
@@ -33,37 +31,38 @@ public class BlueAutonomousOne extends PedroAutonomousBase {
     @Override
     protected Command autoRoutine() {
         return sequential(
-                drive(path1()),
-                waitMs(4000),
-                shoot(),
-                intaking(path2()),
-                waitMs(4000),
-                drive(path3()),
-                shoot(),
-                waitMs(4000),
+                drive(shoot1()),
+                shoot(4.0),
+                intaking(intake1(), 1.5),
+                drive(shoot2()),
+                shoot(4.0),
                 drive(path4()),
-                intaking(path5()),
-                waitMs(3000),
-                drive(path6()),
-                waitMs(4000),
-                shoot(),
-                drive(path7()));
+                intaking(intake2(), 2.0),
+                drive(shoot3()),
+                shoot(4.0),
+                drive(park()));
     }
 
-    // Pedro's default last 2.5% leaves only 0.05 in on the two-inch opening strafe.
+    // The first two shooting approaches can settle just short of their targets.
+    private Path shootingApproach(Pose from, Pose to) {
+        double endFraction = 0.75 / from.distance(to);
+        return Paths.line(from, to).linear(from, to).with(
+                Constants.foresightConfig.parametricTConstraint.at(endFraction));
+    }
+
     private Path shortLine(Pose from, Pose to) {
         double endFraction = Math.min(0.10, 0.20 / from.distance(to));
         return Paths.line(from, to).linear(from, to).with(
                 Constants.foresightConfig.parametricTConstraint.at(endFraction));
     }
 
-    private Path path1() { return shortLine(start, point1); }
-    private Path path2() { return Paths.curve(point1, point2Control1, point2).linear(point1, point2); }
-    private Path path3() { return Paths.line(point2, point3).linear(point2, point3); }
+    private Path shoot1() { return shootingApproach(start, point1); }
+    private Path intake1() { return Paths.line(point1, point2).linear(point1, point2); }
+    private Path shoot2() { return shootingApproach(point2, point3); }
     private Path path4() { return Paths.line(point3, point4).linear(point3, point4); }
-    private Path path5() { return shortLine(point4, point5); }
-    private Path path6() { return Paths.line(point5, point6).linear(point5, point6); }
-    private Path path7() { return Paths.line(point6, point7).linear(point6, point7); }
+    private Path intake2() { return shortLine(point4, point5); }
+    private Path shoot3() { return Paths.line(point5, point6).linear(point5, point6); }
+    private Path park() { return Paths.line(point6, point7).linear(point6, point7); }
 
 
 
