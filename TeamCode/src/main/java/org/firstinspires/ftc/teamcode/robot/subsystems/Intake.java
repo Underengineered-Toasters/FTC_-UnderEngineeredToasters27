@@ -12,14 +12,11 @@ public class Intake {
     // =========================
 
     public static volatile double INTAKE_IN = -1.0;
-    public static volatile double INTAKE_OUT = -1.0;
+    public static volatile double INTAKE_OUT = 1.0;
     public static volatile double INTAKE_STOP = 0.0;
 
-    public static volatile double TRANSFER_POWER = 1.0;
-
+    // One motor drives both the intake and the transfer.
     private DcMotor intakeMotor;
-    private DcMotor transferMotor;
-
     private boolean reversed = false;
 
     // =========================
@@ -27,13 +24,8 @@ public class Intake {
     // =========================
 
     public void init(HardwareMap hardwareMap) {
-        transferMotor = hardwareMap.tryGet(DcMotor.class, "transfer");
-        if (transferMotor != null) {
-            setTransferRunning(false);
-            transferMotor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
-        }
-
         intakeMotor = hardwareMap.get(DcMotor.class, "intake");
+        intakeMotor.setDirection(DcMotor.Direction.REVERSE);
         intakeMotor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         intakeMotor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
 
@@ -65,12 +57,8 @@ public class Intake {
         setPower(INTAKE_STOP);
     }
 
-    /** Runs the transfer motor to feed the shooter when requested. */
-    public void setTransferRunning(boolean running) {
-        if (transferMotor != null) {
-            double power = running ? TRANSFER_POWER : 0.0;
-            transferMotor.setPower(reversed ? -power : power);
-        }
+    public void setRunning(boolean running) {
+        setPower(running ? INTAKE_IN : INTAKE_STOP);
     }
 
     public void setReversed(boolean reversed) {
@@ -81,8 +69,8 @@ public class Intake {
         return reversed;
     }
 
-    public boolean hasTransferMotor() {
-        return transferMotor != null;
+    public boolean isAvailable() {
+        return intakeMotor != null;
     }
 
     // =========================

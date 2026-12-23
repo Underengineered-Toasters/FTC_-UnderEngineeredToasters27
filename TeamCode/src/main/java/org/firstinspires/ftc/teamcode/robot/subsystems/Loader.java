@@ -6,7 +6,7 @@ import com.qualcomm.robotcore.hardware.HardwareMap;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
 
-/** Continuous-rotation loader servo, kept independent from the intake and transfer motors. */
+/** Continuous-rotation loader servo, kept independent from the shared intake motor. */
 @Config
 public class Loader {
     public static volatile boolean OVERRIDE_ENABLED = false;

@@ -13,7 +13,7 @@ import static com.pedropathing.ivy.groups.Groups.sequential;
 public class BlueAutonomousTwo extends PedroAutonomousBase {
     private final PoseFactory poses = PoseFactory.degrees();
     private final Pose start = poses.of(82.2821 , 8, 270);
-    private final Pose point1 = poses.of(80.282, 15, 270);
+    private final Pose point1 = poses.of(76.282, 15, 270);
     private final Pose point2 = poses.of(94.79, 15, 270);
     private final Pose point3 = poses.of(94.79, 14.8, 270);
     private final Pose point4 = poses.of(79.92, 16.26, 90);

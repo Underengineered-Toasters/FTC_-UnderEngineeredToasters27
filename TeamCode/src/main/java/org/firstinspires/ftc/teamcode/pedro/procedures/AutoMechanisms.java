@@ -29,7 +29,7 @@ public final class AutoMechanisms {
     public static double READY_TOLERANCE_RPM = 80.0;
     /** Longest wait for spin-up, turret aim and HIVE check before deciding anyway. */
     public static double READY_TIMEOUT_SECONDS = 3.0;
-    /** Intake + transfer run time per shooting spot. */
+    /** Shared intake motor run time per shooting spot. */
     public static double FEED_SECONDS = 1.5;
     /** Feed after the timeout even if the shooter or turret never settled. */
     public static boolean FEED_IF_NOT_READY = true;
@@ -49,7 +49,7 @@ public final class AutoMechanisms {
     public static double TURRET_MAX_POWER = 0.40;
     public static double TURRET_AIM_TOLERANCE_DEG = 2.0;
     /** Keep the turret pointed at the nearest HIVE while driving, not just while shooting. */
-    public static boolean TRACK_WHILE_DRIVING = true;
+    public static boolean TRACK_WHILE_DRIVING = false;
 
     private static final String INTAKE_NAME = "intake";
     private static final String TURRET_NAME = "turret";
@@ -136,8 +136,7 @@ public final class AutoMechanisms {
 
         /* Commented out intake control logic:
         if (intake != null) {
-            intake.setPower(feeding || intaking ? Intake.INTAKE_IN : Intake.INTAKE_STOP);
-            intake.setTransferRunning(feeding);
+            intake.setRunning(feeding || intaking);
         }
         */
     }
@@ -202,7 +201,6 @@ public final class AutoMechanisms {
         if (shooter != null) shooter.stop();
         /* Commented out intake & turret stops:
         if (intake != null) {
-            intake.setTransferRunning(false);
             intake.stopIntake();
         }
         if (turretMotor != null) turretMotor.stopTurret();
@@ -211,6 +209,10 @@ public final class AutoMechanisms {
     }
 
     // --- State ---
+
+    boolean isShooting() { return shooting; }
+    boolean isFeeding() { return feeding; }
+    boolean isIntaking() { return intaking && intake != null; }
 
     /**
      * Shooting needs a configured shooter (shooter1 + shooter2 dual motor or fallback single servo).

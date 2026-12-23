@@ -14,8 +14,8 @@ import org.firstinspires.ftc.teamcode.robot.subsystems.Intake;
  * Optional hub encoder input measures motor RPM independently of the servo power command.
  *
  * Controls:
- *  - Gamepad 1 A: Toggle shooter, intake, and transfer ON / OFF
- *  - Gamepad 1 B: Stop shooter, intake, and transfer
+ *  - Gamepad 1 A: Toggle shooter and intake ON / OFF
+ *  - Gamepad 1 B: Stop shooter and intake
  *  - Gamepad 1 D-Pad Up / Down: Adjust power by +/- 0.05
  *  - Gamepad 1 D-Pad Right / Left: Adjust power by +/- 0.01
  *  - Gamepad 1 X: Record current shooter power and measured RPM when available
@@ -60,8 +60,7 @@ public class OpenLoopPowerToRpm extends LinearOpMode {
                 double appliedPower = enabled ? clipPower(requestedPower) : 0.0;
                 shooter.setOpenLoopPower(appliedPower);
                 boolean feeding = appliedPower > 0.0;
-                intake.setPower(feeding ? Intake.INTAKE_IN : Intake.INTAKE_STOP);
-                intake.setTransferRunning(feeding);
+                intake.setRunning(feeding);
                 boolean recordSample = gamepad1.x && !prevX;
                 prevX = gamepad1.x;
 
@@ -84,7 +83,6 @@ public class OpenLoopPowerToRpm extends LinearOpMode {
                 telemetry.update();
             }
         } finally {
-            intake.setTransferRunning(false);
             intake.stopIntake();
             shooter.stop();
         }
