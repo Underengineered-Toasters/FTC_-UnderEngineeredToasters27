@@ -200,6 +200,10 @@ public final class AutoMechanisms {
 
     // --- State ---
 
+    boolean isShooting() { return shooting; }
+    boolean isFeeding() { return feeding; }
+    boolean isIntaking() { return intaking && intake != null; }
+
     /**
      * Shooting needs the "shooter" CRServo and the intake. Until the shooter is added to the
      * robot configuration, every shot is skipped immediately and the routine just drives.
