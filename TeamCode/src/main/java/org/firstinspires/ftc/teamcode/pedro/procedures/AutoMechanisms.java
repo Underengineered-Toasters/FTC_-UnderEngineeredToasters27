@@ -8,6 +8,7 @@ import com.qualcomm.robotcore.util.Range;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.robotcore.external.hardware.camera.WebcamName;
+import org.firstinspires.ftc.teamcode.robot.subsystems.EncoderDualShooterSubsystem;
 import org.firstinspires.ftc.teamcode.robot.subsystems.ShooterSubsystem;
 import org.firstinspires.ftc.teamcode.robot.subsystems.Intake;
 import org.firstinspires.ftc.teamcode.robot.subsystems.Turret;
@@ -18,11 +19,8 @@ import org.firstinspires.ftc.vision.apriltag.AprilTagDetection;
 import java.util.List;
 
 /**
- * Shooter, intake/transfer, turret and HIVE AprilTag check for the Pedro autonomous routines.
- * {@link #update(Pose)} must run every loop; commands only flip the requested state.
- * Every mechanism is a placeholder until its device is in the robot configuration: a missing
- * shooter, intake, turret or camera is reported as NOT INSTALLED and skipped, so the routine
- * still drives on odometry alone. Adding a device enables it with no code change.
+ * Shooter (shooter1 + shooter2) and HIVE AprilTag camera check for the Pedro autonomous routines.
+ * Intake and Turret subsystems are commented out per subsystem configuration.
  */
 @Config
 public final class AutoMechanisms {
@@ -57,9 +55,11 @@ public final class AutoMechanisms {
     private static final String TURRET_NAME = "turret";
 
     private final HiveTracker hive;
-    private final ShooterSubsystem shooter;
-    private final Intake intake;          // null until "intake" is configured
-    private final Turret turretMotor;     // null until "turret" is configured
+    private final EncoderDualShooterSubsystem dualShooter; // motors "shooter1" and "shooter2"
+    private final ShooterSubsystem shooter;               // fallback single servo shooter
+    // Commented out subsystems:
+    // private final Intake intake;
+    // private final Turret turretMotor;
     private final AprilTagVision vision;  // null until the webcam is configured
 
     private boolean shooting;
@@ -71,23 +71,26 @@ public final class AutoMechanisms {
 
     public AutoMechanisms(HardwareMap hardwareMap, AutoAim.Alliance alliance) {
         hive = new HiveTracker(alliance);
-        shooter = ShooterSubsystem.tryCreateServoShooter(hardwareMap);
-        if (shooter != null) shooter.stop();
+        dualShooter = EncoderDualShooterSubsystem.tryCreate(hardwareMap, false);
+        if (dualShooter != null) {
+            dualShooter.stop();
+            shooter = null;
+        } else {
+            shooter = ShooterSubsystem.tryCreateServoShooter(hardwareMap);
+            if (shooter != null) shooter.stop();
+        }
 
+        // Commented out intake & turret subsystems:
+        /*
         if (hardwareMap.tryGet(DcMotor.class, INTAKE_NAME) != null) {
             intake = new Intake();
             intake.init(hardwareMap);
-        } else {
-            intake = null;
         }
-
         if (hardwareMap.tryGet(DcMotor.class, TURRET_NAME) != null) {
             turretMotor = new Turret();
-            // Resets the turret encoder: the turret must be at its zero position at init.
             turretMotor.init(hardwareMap);
-        } else {
-            turretMotor = null;
         }
+        */
 
         if (hardwareMap.tryGet(WebcamName.class, AprilTagVision.CAMERA_NAME) != null) {
             vision = new AprilTagVision();
@@ -110,29 +113,33 @@ public final class AutoMechanisms {
 
         turretTargetDeg = AutoAim.turretTargetDeg(pose.x(), pose.y(), pose.heading(),
                 TURRET_ZERO_OFFSET_DEG, TURRET_LIMIT_DEG);
-        if (turretMotor == null) {
-            // No turret: nothing to aim; shots rely on the robot's path heading.
-        } else if ((shooting || TRACK_WHILE_DRIVING) && !turretAimed()) {
+
+        /* Commented out turret aiming logic:
+        if (turretMotor != null && (shooting || TRACK_WHILE_DRIVING) && !turretAimed()) {
             double error = turretTargetDeg - turretDeg();
             turretMotor.setPower(TURRET_DIRECTION
                     * Range.clip(TURRET_KP * error, -TURRET_MAX_POWER, TURRET_MAX_POWER));
-        } else {
-            turretMotor.stopTurret();
         }
+        */
 
-        if (shooter != null) {
-            targetRpm = shooting
-                    ? ShooterSubsystem.interpolateTargetRpm(
-                            AutoAim.distanceToHive(pose.x(), pose.y(), pose.heading()))
-                    : 0.0;
+        targetRpm = shooting
+                ? ShooterSubsystem.interpolateTargetRpm(
+                        AutoAim.distanceToHive(pose.x(), pose.y(), pose.heading()))
+                : 0.0;
+        if (dualShooter != null) {
+            dualShooter.setTargetRPM(targetRpm);
+            dualShooter.update();
+        } else if (shooter != null) {
             shooter.setTargetRPM(targetRpm);
             shooter.update();
         }
 
+        /* Commented out intake control logic:
         if (intake != null) {
             intake.setPower(feeding || intaking ? Intake.INTAKE_IN : Intake.INTAKE_STOP);
             intake.setTransferRunning(feeding);
         }
+        */
     }
 
     // --- Requests used by the autonomous commands ---
@@ -155,9 +162,9 @@ public final class AutoMechanisms {
     /** Called after shotDecided() or the timeout; decides whether to actually feed. */
     public boolean shouldFeed() {
         if (!canShoot()) {
-            lastShot = shooter == null
+            lastShot = (shooter == null && dualShooter == null)
                     ? "Skipped: no shooter configured yet"
-                    : "Skipped: intake missing";
+                    : "Skipped: shooter not ready";
             return false;
         }
         if (hive.state() == HiveTipDetector.State.TIPPED) {
@@ -191,54 +198,53 @@ public final class AutoMechanisms {
         shooting = false;
         feeding = false;
         intaking = false;
+        if (dualShooter != null) dualShooter.stop();
         if (shooter != null) shooter.stop();
+        /* Commented out intake & turret stops:
         if (intake != null) {
             intake.setTransferRunning(false);
             intake.stopIntake();
         }
         if (turretMotor != null) turretMotor.stopTurret();
+        */
         if (vision != null) vision.close();
     }
 
     // --- State ---
 
     /**
-     * Shooting needs the "shooter" CRServo and the intake. Until the shooter is added to the
-     * robot configuration, every shot is skipped immediately and the routine just drives.
-     * Adding the device enables shooting with no code change.
+     * Shooting needs a configured shooter (shooter1 + shooter2 dual motor or fallback single servo).
      */
     public boolean canShoot() {
-        return shooter != null && intake != null;
+        return dualShooter != null || shooter != null;
     }
 
     public boolean shooterReady() {
+        if (dualShooter != null) {
+            return dualShooter.isReadyToShoot(READY_TOLERANCE_RPM);
+        }
         if (shooter == null || targetRpm <= 0.0) return false;
         double measured = shooter.getPrimaryRPM();
         return Double.isFinite(measured) && Math.abs(measured - targetRpm) <= READY_TOLERANCE_RPM;
     }
 
-    /** Always true without a turret so a missing turret never blocks a shot. */
+    /** Always true without a active turret so a missing turret never blocks a shot. */
     public boolean turretAimed() {
-        if (turretMotor == null) return true;
-        return Math.abs(turretTargetDeg - turretDeg()) <= TURRET_AIM_TOLERANCE_DEG;
-    }
-
-    private double turretDeg() {
-        return TURRET_DIRECTION * turretMotor.getCurrentPosition() / TURRET_TICKS_PER_DEG;
+        return true;
     }
 
     public void addTelemetry(Telemetry telemetry) {
-        telemetry.addData("Shooter", shooter == null ? "NOT INSTALLED (shots skipped)" : String.format(
-                "target %.0f / measured %.0f RPM%s", targetRpm, shooter.getPrimaryRPM(),
-                shooterReady() ? " READY" : ""));
-        telemetry.addData("Intake", intake == null ? "NOT INSTALLED"
-                : feeding ? "FEEDING" : intaking ? "INTAKING" : "off");
-        if (turretMotor == null) {
-            telemetry.addData("Turret", "NOT INSTALLED (would aim %.1f deg)", turretTargetDeg);
+        if (dualShooter != null) {
+            telemetry.addData("Shooter (shooter1 & shooter2)", String.format(
+                    "target %.0f / measured %.0f RPM%s", targetRpm, dualShooter.getCurrentWheelRPM(),
+                    shooterReady() ? " READY" : ""));
         } else {
-            telemetry.addData("Turret", "target %.1f / at %.1f deg%s", turretTargetDeg, turretDeg(),
-                    turretAimed() ? " AIMED" : "");
+            telemetry.addData("Shooter", shooter == null ? "NOT INSTALLED (shots skipped)" : String.format(
+                    "target %.0f / measured %.0f RPM%s", targetRpm, shooter.getPrimaryRPM(),
+                    shooterReady() ? " READY" : ""));
         }
+        telemetry.addData("Intake", "DISABLED (commented out)");
+        telemetry.addData("Turret", "DISABLED (commented out)");
         telemetry.addData("Camera", vision == null ? AprilTagVision.CAMERA_NAME + " / Not configured"
                 : vision.getCameraStatus());
         telemetry.addData("HIVE", vision == null ? "UNKNOWN (no camera)" : hive.status());

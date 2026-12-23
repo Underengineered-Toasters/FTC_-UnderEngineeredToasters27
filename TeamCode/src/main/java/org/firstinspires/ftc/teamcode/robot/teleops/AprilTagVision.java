@@ -17,7 +17,7 @@ import java.util.List;
 
 public class AprilTagVision {
 
-    public static final String CAMERA_NAME = "AprilTag Cam";
+    public static final String CAMERA_NAME = "Webcam1";
     // The FTC SDK includes Logitech C270 lens calibration at this resolution.
     public static final Size DEFAULT_CAMERA_RESOLUTION = new Size(640, 480);
 
