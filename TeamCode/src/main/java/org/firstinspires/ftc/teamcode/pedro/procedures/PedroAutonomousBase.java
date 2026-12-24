@@ -146,14 +146,16 @@ public abstract class PedroAutonomousBase extends LinearOpMode {
             }
             long now = System.nanoTime();
             PathStallDetector.Status status = updatePathMotion(stallDetector, now);
-            if (status == PathStallDetector.Status.STALLED) {
-                return String.format(java.util.Locale.US,
-                        "AUTO STOPPED - STALL on path %d after %.1f s without motion. %.2f in remaining.",
-                        pathNumber, PathStallDetector.TIMEOUT_SECONDS, follower.distanceToEndpoint());
+            if (path != null && status == PathStallDetector.Status.STALLED) {
+                return String.format(Locale.US,
+                        "AUTO STOPPED - STALL on path %d after %.1f s without motion. "
+                                + "%.3f in remaining, heading error %.2f deg.",
+                        pathNumber, PathStallDetector.TIMEOUT_SECONDS, follower.distanceToEndpoint(),
+                        PathStallDetector.headingErrorDegrees(follower.pose(), path.endPose()));
             }
-            if (status == PathStallDetector.Status.SETTLED) {
-                telemetry.addData("Path settled", "%d within %.2f in", pathNumber,
-                        PathStallDetector.ENDPOINT_TOLERANCE_INCHES);
+            if (path != null && status == PathStallDetector.Status.SETTLED) {
+                telemetry.addData("Path settled", "%d with %.3f in remaining", pathNumber,
+                        follower.pose().distance(path.endPose()));
                 path = null;
             }
             String action = brakingForMechanism ? "BRAKING FOR MECHANISM"

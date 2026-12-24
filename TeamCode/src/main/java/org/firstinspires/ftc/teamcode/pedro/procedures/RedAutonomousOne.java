@@ -15,14 +15,14 @@ import static com.pedropathing.ivy.groups.Groups.sequential;
 @Autonomous(name = "RedAutonomousOne", group = "Autonomous")
 public class RedAutonomousOne extends PedroAutonomousBase {
     private final PoseFactory poses = PoseFactory.degrees();
-    private final Pose start = poses.of(60.7179, 9.2, 180);
-    private final Pose point1 = poses.of(60.7179, 14, 180);
-    private final Pose point2 = poses.of(12, 9.2, 180);
+    private final Pose start = poses.of(60.7179, 7, 180);
+    private final Pose point1 = poses.of(60.7179, 11.2, 180);
+    private final Pose point2 = poses.of(12, 7, 180);
     private final Pose point3 = poses.of(18, 18, 180);
-    private final Pose point4 = poses.of(17.36, 49.37, 180);
-    private final Pose point5 = poses.of(14.19, 49.37, 180);
+    private final Pose point4 = poses.of(17.36, 46.77, 180);
+    private final Pose point5 = poses.of(14.19, 46.77, 180);
     private final Pose point6 = poses.of(33.9669, 123.6059, 180);
-    private final Pose point7 = poses.of(12.4136, 99.6454, 180);
+    private final Pose point7 = poses.of(8.39, 97.22, 180);
 
     @Override protected AutoAim.Alliance alliance() { return AutoAim.Alliance.RED; }
     @Override protected Pose startPose() { return start; }

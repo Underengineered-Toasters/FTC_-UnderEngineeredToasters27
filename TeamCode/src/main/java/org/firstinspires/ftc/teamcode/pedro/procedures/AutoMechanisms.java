@@ -55,7 +55,7 @@ public final class AutoMechanisms {
     public static double TURRET_MAX_POWER = 0.40;
     public static double TURRET_AIM_TOLERANCE_DEG = 2.0;
     /** Keep the turret pointed at the nearest HIVE while driving, not just while shooting. */
-    public static boolean TRACK_WHILE_DRIVING = false;
+    public static boolean TRACK_WHILE_DRIVING = true;
 
     private static final String INTAKE_NAME = "intake";
     private static final String TURRET_NAME = "turret";
