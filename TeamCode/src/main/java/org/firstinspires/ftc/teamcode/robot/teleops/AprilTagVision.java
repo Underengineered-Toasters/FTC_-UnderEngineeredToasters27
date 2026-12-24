@@ -17,7 +17,7 @@ import java.util.List;
 
 public class AprilTagVision {
 
-    public static final String CAMERA_NAME = "AprilTag Cam";
+    public static final String CAMERA_NAME = "Webcam1";
     // The FTC SDK includes Logitech C270 lens calibration at this resolution.
     public static final Size DEFAULT_CAMERA_RESOLUTION = new Size(640, 480);
 
@@ -96,7 +96,13 @@ public class AprilTagVision {
     }
 
     public AprilTagDetection findTagInGroup(int[] tagIds) {
-        for (AprilTagDetection detection : getDetections()) {
+        return findInGroup(getDetections(), tagIds);
+    }
+
+    /** First detection with a pose that belongs to tagIds; null detections means no new frame. */
+    public static AprilTagDetection findInGroup(List<AprilTagDetection> detections, int[] tagIds) {
+        if (detections == null) return null;
+        for (AprilTagDetection detection : detections) {
             if (detection.ftcPose != null) {
                 for (int id : tagIds) {
                     if (AprilTagTargets.matchesId(detection, id)) {
