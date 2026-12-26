@@ -40,6 +40,9 @@ public abstract class PedroAutonomousBase extends LinearOpMode {
     protected abstract Pose startPose();
     protected abstract Command autoRoutine();
 
+    /** Shooter direction at encoder reset, measured counterclockwise from robot forward. */
+    protected double turretZeroOffsetDeg() { return AutoMechanisms.TURRET_ZERO_OFFSET_DEG; }
+
     /** Override to arm a single routine that has been checked on the field. */
     protected boolean armed() { return Constants.AUTONOMOUS_ARMED; }
 
@@ -210,7 +213,7 @@ public abstract class PedroAutonomousBase extends LinearOpMode {
             // follower.update() already refreshed the Pinpoint, so these are current.
             addPinpointTelemetry();
             if (mechanisms != null) {
-                mechanisms.update(follower.pose());
+                mechanisms.update(follower.pose(), turretZeroOffsetDeg());
                 mechanisms.addTelemetry(telemetry);
             }
             telemetry.update();
@@ -236,6 +239,13 @@ public abstract class PedroAutonomousBase extends LinearOpMode {
                     return Math.hypot(v.vx, v.vy) <= 0.5 && Math.abs(v.omega) <= Math.toRadians(3);
                 })
                 .setEnd(reason -> brakingForMechanism = false);
+    }
+
+    /** Keep the scheduler and both cameras running while stopped at the first Blue shot. */
+    protected Command waitForBlueAudienceTag() {
+        return sequential(stopForMechanism(), Command.build()
+                .setStart(() -> mechanisms.beginBlueAudienceWait())
+                .setDone(() -> !mechanisms.waitingForBlueAudience()));
     }
 
     /** Stay braked for the full duration, even when the shooter or feed is unavailable. */

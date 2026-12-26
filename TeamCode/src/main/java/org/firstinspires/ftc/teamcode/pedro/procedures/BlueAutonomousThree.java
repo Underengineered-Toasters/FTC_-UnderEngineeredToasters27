@@ -6,14 +6,14 @@ import com.pedropathing.ivy.Command;
 import com.pedropathing.math.Pose;
 import com.pedropathing.paths.Path;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
-import static com.pedropathing.ivy.commands.Commands.waitMs;
+import static com.pedropathing.ivy.commands.Commands.instant;
 import static com.pedropathing.ivy.groups.Groups.sequential;
 
 @Autonomous(name = "BlueAutonomousThree", group = "Autonomous")
 public class BlueAutonomousThree extends PedroAutonomousBase {
     private final PoseFactory poses = PoseFactory.degrees();
-    private final Pose start = poses.of(82.2821 , 8, 270);
-    private final Pose point1 = poses.of(80.282, 15, 270);
+    private final Pose start = poses.of(82.2821 , 8, 90);
+    private final Pose point1 = poses.of(80.282, 15, 90);
     private final Pose point2 = poses.of(94.79, 15, 270);
     private final Pose point3 = poses.of(94.79, 14.8, 270);
     private final Pose point4 = poses.of(79.92, 16.26, 90);
@@ -28,22 +28,26 @@ public class BlueAutonomousThree extends PedroAutonomousBase {
     @Override
     protected Command autoRoutine() {
         return sequential(
-                drive(path1()),
-                waitMs(3000),
+                waitForBlueAudienceTag(),
+                instant(() -> mechanisms.holdTurretDeg(-9.98)),
+                drive(shoot1()),
                 shoot(4.0),
+                instant(() -> mechanisms.resumeTurretTracking()),
                 drive(path2()),
-                intaking(path3(), 2.0),
-                drive(path4()),
+                intaking(intake1(), 2.0),
+                instant(() -> mechanisms.holdTurretDeg(-185.15)),
+                drive(shoot2()),
                 shoot(4.0),
-                intaking(path5()),
-                drive(path6()));
+                intaking(intake2()),
+                instant(() -> mechanisms.holdTurretDeg(180)),
+                drive(park()));
     }
 
-    private Path path1() { return Paths.line(start, point1).linear(start, point1); }
+    private Path shoot1() { return Paths.line(start, point1).linear(start, point1); }
     private Path path2() { return Paths.line(point1, point2).linear(point1, point2); }
-    private Path path3() { return Paths.line(point2, point3).linear(point2, point3); }
-    private Path path4() { return Paths.curve(point3, point4Control, point4).linear(point3, point4); }
-    private Path path5() { return Paths.line(point4, point5).linear(point4, point5); }
-    private Path path6() { return Paths.curve(point5, point6Control, point6).linear(point5, point6); }
+    private Path intake1() { return Paths.line(point2, point3).linear(point2, point3); }
+    private Path shoot2() { return Paths.curve(point3, point4Control, point4).linear(point3, point4); }
+    private Path intake2() { return Paths.line(point4, point5).linear(point4, point5); }
+    private Path park() { return Paths.curve(point5, point6Control, point6).linear(point5, point6); }
 
 }

@@ -9,6 +9,7 @@ import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 
+import static com.pedropathing.ivy.commands.Commands.instant;
 import static com.pedropathing.ivy.groups.Groups.sequential;
 
 /** Paths transcribed from the Pedro planner export for Blue Auton 1. */
@@ -27,19 +28,26 @@ public class BlueAutonomousOne extends PedroAutonomousBase {
 
     @Override protected AutoAim.Alliance alliance() { return AutoAim.Alliance.BLUE; }
     @Override protected Pose startPose() { return start; }
+    // At INIT the shooter points 90 degrees clockwise from robot forward.
+    @Override protected double turretZeroOffsetDeg() { return -90.0;}
 
     @Override
     protected Command autoRoutine() {
         return sequential(
+                instant(() -> mechanisms.holdTurretDeg(0.0)),
                 drive(shoot1()),
                 shoot(4.0),
                 intaking(intake1(), 1.5),
+                instant(() -> mechanisms.holdTurretDeg(-47.07)),
                 drive(shoot2()),
                 shoot(4.0),
+                instant(() -> mechanisms.resumeTurretTracking()),
                 drive(path4()),
                 intaking(intake2(), 2.0),
+                instant(() -> mechanisms.holdTurretDeg(-143.31)),
                 drive(shoot3()),
                 shoot(4.0),
+                instant(() -> mechanisms.holdTurretDeg(90)),
                 drive(park()));
     }
 

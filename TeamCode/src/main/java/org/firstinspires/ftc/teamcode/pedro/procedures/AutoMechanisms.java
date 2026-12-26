@@ -8,12 +8,17 @@ import com.qualcomm.robotcore.util.Range;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.robotcore.external.hardware.camera.WebcamName;
+import org.firstinspires.ftc.teamcode.pedro.Constants;
+import org.firstinspires.ftc.teamcode.pedro.PollenVision;
+import org.firstinspires.ftc.vision.opencv.Circle;
 import org.firstinspires.ftc.teamcode.robot.subsystems.EncoderDualShooterSubsystem;
 import org.firstinspires.ftc.teamcode.robot.subsystems.ShooterSubsystem;
 import org.firstinspires.ftc.teamcode.robot.subsystems.Intake;
 import org.firstinspires.ftc.teamcode.robot.subsystems.Turret;
+import org.firstinspires.ftc.teamcode.robot.teleops.AprilTagTargets;
 import org.firstinspires.ftc.teamcode.robot.teleops.AprilTagVision;
 import org.firstinspires.ftc.teamcode.robot.teleops.HiveTipDetector;
+import org.firstinspires.ftc.teamcode.robot.teleops.HiveTurretAim;
 import org.firstinspires.ftc.vision.apriltag.AprilTagDetection;
 
 import java.util.List;
@@ -67,32 +72,45 @@ public final class AutoMechanisms {
     private final Turret turretMotor;     // null until "turret" is configured
     private final AprilTagVision vision;  // null until the webcam is configured
 
+    private PollenVision pollen;
+    private String pollenStatus = "Not configured";
+    private Circle pollenTarget;
+    private long lastPollenRead;
+    private boolean waitingForBlueAudience;
+    private long blueWaitStartNanos;
+
     private boolean shooting;
     private boolean feeding;
     private boolean intaking;
     private double targetRpm;
     private double turretTargetDeg;
+    private Double fixedTurretDeg;
+    private boolean useMeasuredTurretCalibration;
     private String lastShot = "None";
 
     public AutoMechanisms(HardwareMap hardwareMap, AutoAim.Alliance alliance) {
         hive = new HiveTracker(alliance);
-        dualShooter = EncoderDualShooterSubsystem.tryCreate(hardwareMap, false);
+        dualShooter = Constants.ENABLE_SHOOTER
+                ? EncoderDualShooterSubsystem.tryCreate(hardwareMap, false) : null;
         if (dualShooter != null) {
             dualShooter.stop();
             shooter = null;
         } else {
-            shooter = ShooterSubsystem.tryCreateServoShooter(hardwareMap);
+            shooter = Constants.ENABLE_SHOOTER
+                    ? ShooterSubsystem.tryCreateServoShooter(hardwareMap) : null;
             if (shooter != null) shooter.stop();
         }
 
-        if (hardwareMap.tryGet(DcMotor.class, INTAKE_NAME) != null) {
+        if (Constants.ENABLE_INTAKE
+                && hardwareMap.tryGet(DcMotor.class, INTAKE_NAME) != null) {
             intake = new Intake();
             intake.init(hardwareMap);
         } else {
             intake = null;
         }
 
-        if (hardwareMap.tryGet(DcMotor.class, TURRET_NAME) != null) {
+        if (Constants.ENABLE_TURRET
+                && hardwareMap.tryGet(DcMotor.class, TURRET_NAME) != null) {
             turretMotor = new Turret();
             // Resets the turret encoder: the turret must be at its zero position at init.
             turretMotor.init(hardwareMap);
@@ -106,27 +124,54 @@ public final class AutoMechanisms {
         } else {
             vision = null;
         }
+
+        try {
+            WebcamName camera = hardwareMap.tryGet(WebcamName.class, PollenVision.CAMERA_NAME);
+            if (camera != null) {
+                // Leave the Driver Station preview to the AprilTag portal.
+                if (camera.isAttached()) pollen = new PollenVision(camera, false);
+                else pollenStatus = "Disconnected";
+            }
+        } catch (RuntimeException e) {
+            pollenStatus = "Open failed: " + e.getClass().getSimpleName();
+        }
     }
 
     /** Init-safe: reads the camera only, commands no motors. */
     public void updateVision() {
-        if (vision == null) return;  // No camera: HIVE state stays UNKNOWN.
-        List<AprilTagDetection> fresh = vision.getFreshDetections();
-        hive.update(System.nanoTime(), vision.getCameraState(), fresh);
+        long now = System.nanoTime();
+        if (vision != null) {
+            List<AprilTagDetection> fresh = vision.getFreshDetections();
+            hive.update(now, vision.getCameraState(), fresh);
+            if (waitingForBlueAudience && sawBlueAudienceSince(fresh, blueWaitStartNanos)) {
+                waitingForBlueAudience = false;
+            }
+        }
+        // Sample at 10 Hz for telemetry without taking drive control from Pedro.
+        if (pollen != null && (lastPollenRead == 0 || now - lastPollenRead >= 100_000_000L)) {
+            lastPollenRead = now;
+            pollenTarget = pollen.largestPollen();
+        }
     }
 
     /** Runs one control step for every mechanism. Call once per loop after follower.update(). */
     public void update(Pose pose) {
+        update(pose, TURRET_ZERO_OFFSET_DEG);
+    }
+
+    public void update(Pose pose, double turretZeroOffsetDeg) {
         updateVision();
 
-        turretTargetDeg = AutoAim.turretTargetDeg(pose.x(), pose.y(), pose.heading(),
-                TURRET_ZERO_OFFSET_DEG, TURRET_LIMIT_DEG);
+        // Encoder zero is the physical starting direction, including the route's offset.
+        turretTargetDeg = fixedTurretDeg != null ? fixedTurretDeg
+                : AutoAim.turretTargetDeg(pose.x(), pose.y(), pose.heading(),
+                turretZeroOffsetDeg, TURRET_LIMIT_DEG);
 
         if (turretMotor == null) {
             // No turret: nothing to aim; shots rely on the robot's path heading.
-        } else if ((shooting || TRACK_WHILE_DRIVING) && !turretAimed()) {
+        } else if ((fixedTurretDeg != null || shooting || TRACK_WHILE_DRIVING) && !turretAimed()) {
             double error = turretTargetDeg - turretDeg();
-            turretMotor.setPower(TURRET_DIRECTION
+            turretMotor.setPower((useMeasuredTurretCalibration ? HiveTurretAim.TURRET_DIRECTION : TURRET_DIRECTION)
                     * Range.clip(TURRET_KP * error, -TURRET_MAX_POWER, TURRET_MAX_POWER));
         } else {
             turretMotor.stopTurret();
@@ -149,7 +194,38 @@ public final class AutoMechanisms {
         }
     }
 
+    void beginBlueAudienceWait() {
+        blueWaitStartNanos = System.nanoTime();
+        waitingForBlueAudience = true;
+    }
+
+    boolean waitingForBlueAudience() {
+        return waitingForBlueAudience;
+    }
+
+    static boolean sawBlueAudienceSince(List<AprilTagDetection> fresh, long startNanos) {
+        if (fresh == null) return false;
+        for (AprilTagDetection detection : fresh) {
+            if (detection.frameAcquisitionNanoTime >= startNanos
+                    && AprilTagVision.BLUE_AUDIENCE.equals(AprilTagTargets.nameOf(detection))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     // --- Requests used by the autonomous commands ---
+
+    /** Preset angles are CCW degrees from the encoder reset at INIT. */
+    void holdTurretDeg(double degrees) {
+        // Keep the same encoder scale and sign when this route returns to dynamic aiming.
+        useMeasuredTurretCalibration = true;
+        fixedTurretDeg = Range.clip(degrees, -TURRET_LIMIT_DEG, TURRET_LIMIT_DEG);
+    }
+
+    void resumeTurretTracking() {
+        fixedTurretDeg = null;
+    }
 
     public void startShot() {
         shooting = true;
@@ -177,6 +253,10 @@ public final class AutoMechanisms {
     /** Hardware and HIVE checks shared by timed and readiness-based shots. */
     boolean canFeedTarget() {
         if (!canShoot()) {
+            if (!Constants.ENABLE_SHOOTER || !Constants.ENABLE_INTAKE) {
+                lastShot = "Skipped: shooter or intake disabled";
+                return false;
+            }
             lastShot = (shooter == null && dualShooter == null)
                     ? "Skipped: no shooter configured yet"
                     : "Skipped: intake missing";
@@ -225,11 +305,16 @@ public final class AutoMechanisms {
             intake.stopIntake();
         }
         if (turretMotor != null) turretMotor.stopTurret();
-        if (vision != null) vision.close();
+        try {
+            if (vision != null) vision.close();
+        } finally {
+            if (pollen != null) pollen.close();
+        }
     }
 
     // --- State ---
 
+    double turretTargetDeg() { return turretTargetDeg; }
     boolean isShooting() { return shooting; }
     boolean isFeeding() { return feeding; }
     boolean isIntaking() { return intaking && intake != null; }
@@ -255,29 +340,45 @@ public final class AutoMechanisms {
     }
 
     private double turretDeg() {
-        return TURRET_DIRECTION * turretMotor.getCurrentPosition() / TURRET_TICKS_PER_DEG;
+        int ticks = turretMotor.getCurrentPosition();
+        return useMeasuredTurretCalibration ? HiveTurretAim.turretAngleDeg(ticks)
+                : TURRET_DIRECTION * ticks / TURRET_TICKS_PER_DEG;
     }
 
     public void addTelemetry(Telemetry telemetry) {
         if (dualShooter != null) {
             telemetry.addData("Shooter (shooter1 & shooter2)", "target %.0f / measured %.0f RPM%s",
                     targetRpm, dualShooter.getCurrentWheelRPM(), shooterReady() ? " READY" : "");
+        } else if (!Constants.ENABLE_SHOOTER) {
+            telemetry.addData("Shooter", "DISABLED");
         } else {
             telemetry.addData("Shooter", shooter == null ? "NOT INSTALLED (timed stops still apply)" : String.format(
                     "target %.0f / measured %.0f RPM%s", targetRpm, shooter.getPrimaryRPM(),
                     shooterReady() ? " READY" : ""));
         }
-        telemetry.addData("Intake", intake == null ? "NOT INSTALLED"
+        telemetry.addData("Intake", !Constants.ENABLE_INTAKE ? "DISABLED"
+                : intake == null ? "NOT INSTALLED"
                 : feeding ? "FEEDING" : intaking ? "INTAKING" : "off");
-        if (turretMotor == null) {
+        if (!Constants.ENABLE_TURRET) {
+            telemetry.addData("Turret", "DISABLED");
+        } else if (turretMotor == null) {
             telemetry.addData("Turret", "NOT INSTALLED (would aim %.1f deg)", turretTargetDeg);
         } else {
             telemetry.addData("Turret", "target %.1f / at %.1f deg%s", turretTargetDeg, turretDeg(),
                     turretAimed() ? " AIMED" : "");
         }
-        telemetry.addData("Camera", vision == null ? AprilTagVision.CAMERA_NAME + " / Not configured"
+        telemetry.addData("AprilTag camera", vision == null ? AprilTagVision.CAMERA_NAME + " / Not configured"
                 : vision.getCameraStatus());
         telemetry.addData("HIVE", vision == null ? "UNKNOWN (no camera)" : hive.status());
+        telemetry.addData("Pollen camera", "%s / %s", PollenVision.CAMERA_NAME,
+                pollen == null ? pollenStatus : pollen.portal().getCameraState());
+        if (pollenTarget != null) {
+            telemetry.addData("Pollen (px)", "center %.0f, %.0f / radius %.1f",
+                    pollenTarget.getX(), pollenTarget.getY(), pollenTarget.getRadius());
+        } else {
+            telemetry.addData("Pollen", "No detection");
+        }
+        if (waitingForBlueAudience) telemetry.addLine("Waiting for Blue Audience AprilTag (38-41)");
         telemetry.addData("Last shot", lastShot);
     }
 }

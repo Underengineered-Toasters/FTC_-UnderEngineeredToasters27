@@ -8,6 +8,7 @@ import com.pedropathing.paths.Path;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 
 import static com.pedropathing.ivy.commands.Commands.waitMs;
+import static com.pedropathing.ivy.commands.Commands.instant;
 import static com.pedropathing.ivy.groups.Groups.sequential;
 
 /** Blue Autonomous Two rotated 180 degrees about field center for the upper Red start. */
@@ -26,17 +27,23 @@ public class RedAutonomousTwo extends PedroAutonomousBase {
 
     @Override protected AutoAim.Alliance alliance() { return AutoAim.Alliance.RED; }
     @Override protected Pose startPose() { return start; }
+    // The field rotation preserves the Blue routine's robot-relative turret zero.
+    @Override protected double turretZeroOffsetDeg() { return 180.0; }
 
     @Override
     protected Command autoRoutine() {
         return sequential(
+                instant(() -> mechanisms.holdTurretDeg(-9.98)),
                 drive(path1()),
                 waitMs(3000),
                 shoot(4.0),
+                instant(() -> mechanisms.resumeTurretTracking()),
                 drive(path2()),
                 intaking(path3(), 2.0),
+                instant(() -> mechanisms.holdTurretDeg(-185.15)),
                 drive(path4()),
                 shoot(4.0),
+                instant(() -> mechanisms.holdTurretDeg(0)),
                 intaking(path5()),
                 shoot(4.0),
                 drive(path6()));

@@ -25,7 +25,7 @@ public abstract class CompetitionTeleOpBase extends LinearOpMode {
             //corrected the function. if issue check wiring
             double turn = dead(gamepad1.right_stick_x);
             double strafe = dead(gamepad1.left_stick_x);
-            double forward = dead(gamepad1.left_stick_y);
+            double forward = dead(-gamepad1.left_stick_y);
             robot.drive(forward, strafe, turn);
             telemetry.addData("Drive", "Fwd: %.2f, strafe: %.2f, turn: %.2f", forward, strafe, turn);
 

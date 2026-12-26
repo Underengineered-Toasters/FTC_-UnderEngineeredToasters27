@@ -10,7 +10,8 @@ import java.util.Locale;
 
 public class HiveTracker {
     private final AutoAim.Alliance alliance;
-    private final HiveTipDetector tipDetector = new HiveTipDetector();
+    private HiveTipDetector tipDetector = new HiveTipDetector();
+    private String trackedCluster;
     private HiveTipDetector.State hiveState = HiveTipDetector.State.UNKNOWN;
     private double hiveTiltDeg = 0.0;
 
@@ -20,6 +21,14 @@ public class HiveTracker {
 
     public void update(long nowNanos, VisionPortal.CameraState cameraState, List<AprilTagDetection> freshDetections) {
         AprilTagDetection tag = freshDetections == null ? null : findAllianceHiveTag(freshDetections);
+        if (tag != null) {
+            String cluster = AprilTagTargets.identityOf(tag);
+            if (!cluster.equals(trackedCluster)) {
+                // Each cluster must supply its own consecutive confirmation frames.
+                tipDetector = new HiveTipDetector();
+                trackedCluster = cluster;
+            }
+        }
         HiveTipDetector.Sample sample = tag == null || tag.ftcPose == null ? null : new HiveTipDetector.Sample(
                 tag.ftcPose.pitch, tag.ftcPose.roll, tag.ftcPose.yaw, tag.frameAcquisitionNanoTime);
         HiveTipDetector.Output hiveOutput = tipDetector.update(nowNanos,
@@ -39,17 +48,22 @@ public class HiveTracker {
     }
 
     public String status() {
-        return String.format(Locale.US, "%s (tilt %.1f deg)", hiveState, hiveTiltDeg);
+        return String.format(Locale.US, "%s / %s (tilt %.1f deg)",
+                hiveState == HiveTipDetector.State.UNKNOWN ? "Unconfirmed" : trackedCluster, hiveState, hiveTiltDeg);
     }
 
     private AprilTagDetection findAllianceHiveTag(List<AprilTagDetection> detections) {
         if (detections == null) return null;
+        AprilTagDetection fallback = null;
         for (AprilTagDetection detection : detections) {
             if (detection.ftcPose == null) continue;
             for (int id : alliance.hiveTagIds) {
-                if (AprilTagTargets.matchesId(detection, id)) return detection;
+                if (!AprilTagTargets.matchesId(detection, id)) continue;
+                if (AprilTagTargets.identityOf(detection).equals(trackedCluster)) return detection;
+                if (fallback == null) fallback = detection;
+                break;
             }
         }
-        return null;
+        return fallback;
     }
 }
