@@ -33,15 +33,18 @@ public class Robot {
     // 360-Degree Turret Motor & Limit Switch
     public Turret turretSystem = new Turret(); // Motor ("turret") & Limit Switch ("mag")
 
-    // Flower ramp servo ("flowerRamp"). "matchLoader" remains a fallback configuration name.
+    // Synchronized flower ramp servos configured as "flowerRamp1" and "flowerRamp2".
     public Servo flowerRampServo1;
+    public Servo flowerRampServo2;
     public TouchSensor flowerTouchSensor;
     // Servo position is normalized from 0.0 to 1.0 across approximately 180 degrees.
     // The new rest position is 90 degrees from the old 0.00 position. Deploying moves
     // another 90 degrees, and retracting returns exactly to the new rest position.
-    public static volatile double FLOWER_RAMP_RETRACTED = 0.50;
-    public static volatile double FLOWER_RAMP_DEPLOYED = 0.00;
-    public static final double MATCH_LOADER_DOWN_110 = FLOWER_RAMP_DEPLOYED;
+    public static volatile double FLOWER_RAMP_1_RETRACTED = 0.50;
+    public static volatile double FLOWER_RAMP_1_DEPLOYED = 0.00;
+    public static volatile double FLOWER_RAMP_2_RETRACTED = 0.50;
+    public static volatile double FLOWER_RAMP_2_DEPLOYED = 0.00;
+    public static final double MATCH_LOADER_DOWN_110 = FLOWER_RAMP_1_DEPLOYED;
 
     public AprilTagVision vision = new AprilTagVision();
 
@@ -124,11 +127,13 @@ public class Robot {
     public void initMatchLoader(HardwareMap hardwareMap) {
         try {
             flowerRampServo1 = hardwareMap.tryGet(Servo.class, "flowerRamp1");
-            if (flowerRampServo1 != null) {
-                setFlowerRampPosition(FLOWER_RAMP_RETRACTED);
+            flowerRampServo2 = hardwareMap.tryGet(Servo.class, "flowerRamp2");
+            if (flowerRampServo1 != null || flowerRampServo2 != null) {
+                setFlowerRampDeployed(false);
             }
         } catch (Exception e) {
             flowerRampServo1 = null;
+            flowerRampServo2 = null;
         }
 
         try {
@@ -334,12 +339,11 @@ public class Robot {
 
     /** Deploys/retracts the flower ramp. */
     public void setFlowerRampDeployed(boolean deployed) {
-        setFlowerRampPosition(deployed ? FLOWER_RAMP_DEPLOYED : FLOWER_RAMP_RETRACTED);
-    }
-
-    private void setFlowerRampPosition(double position) {
         if (flowerRampServo1 != null) {
-            flowerRampServo1.setPosition(position);
+            flowerRampServo1.setPosition(deployed ? FLOWER_RAMP_1_DEPLOYED : FLOWER_RAMP_1_RETRACTED);
+        }
+        if (flowerRampServo2 != null) {
+            flowerRampServo2.setPosition(1.0 - (deployed ? FLOWER_RAMP_2_DEPLOYED : FLOWER_RAMP_2_RETRACTED));
         }
     }
 
@@ -349,6 +353,10 @@ public class Robot {
 
     public double getMatchLoaderPosition() {
         return flowerRampServo1 != null ? flowerRampServo1.getPosition() : Double.NaN;
+    }
+
+    public double getFlowerRampServo2Position() {
+        return flowerRampServo2 != null ? flowerRampServo2.getPosition() : Double.NaN;
     }
 
     /** Call once per loop. Refreshes the field position when Pinpoint odometry is running. */
