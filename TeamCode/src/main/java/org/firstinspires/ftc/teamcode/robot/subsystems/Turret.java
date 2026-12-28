@@ -11,12 +11,24 @@ import com.qualcomm.robotcore.hardware.TouchSensor;
  */
 public class Turret {
 
+    /**
+     * East Loop Components encoder, plugged into the turret motor's encoder port. Set true if the
+     * ticks go DOWN while the motor has positive power (see Turret Encoder Calibration).
+     */
+    public static boolean ENCODER_REVERSED = true;
+
+    private TurretWatchdog watchdog = new TurretWatchdog();
+    private String fault;
+
     private DcMotor turretMotor;
     private TouchSensor limitSwitch;
 
     public static final double TURRET_SPEED = 0.75;
 
     public void init(HardwareMap hardwareMap) {
+        watchdog = new TurretWatchdog();
+        fault = null;
+
         try {
             turretMotor = hardwareMap.get(DcMotor.class, "turret");
             turretMotor.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
@@ -39,14 +51,14 @@ public class Turret {
         if (turretMotor != null && turretMotor.getMode() != DcMotor.RunMode.RUN_WITHOUT_ENCODER) {
             turretMotor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         }
-        setPower(-TURRET_SPEED);
+        drive(-TURRET_SPEED);
     }
 
     public void rotateRight() {
         if (turretMotor != null && turretMotor.getMode() != DcMotor.RunMode.RUN_WITHOUT_ENCODER) {
             turretMotor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         }
-        setPower(TURRET_SPEED);
+        drive(TURRET_SPEED);
     }
 
     public void rotateTo(double deg) {
@@ -57,7 +69,21 @@ public class Turret {
         }
     }
 
+    /** For automatic aiming: cuts power for good once the encoder stops agreeing with the motor. */
     public void setPower(double power) {
+        if (turretMotor != null) {
+            fault = watchdog.check(power, getCurrentPosition(), System.nanoTime() / 1e9);
+            drive(fault == null ? power : 0.0);
+        }
+    }
+
+    /** Null while healthy. */
+    public String getFault() {
+        return fault;
+    }
+
+    /** Unchecked, so the driver can still move the turret by hand controls. */
+    private void drive(double power) {
         if (turretMotor != null) {
             turretMotor.setPower(power);
         }
@@ -68,7 +94,9 @@ public class Turret {
     }
 
     public int getCurrentPosition() {
-        return turretMotor != null ? turretMotor.getCurrentPosition() : 0;
+        if (turretMotor == null) return 0;
+        int ticks = turretMotor.getCurrentPosition();
+        return ENCODER_REVERSED ? -ticks : ticks;
     }
 
     public boolean isLimitReached() {

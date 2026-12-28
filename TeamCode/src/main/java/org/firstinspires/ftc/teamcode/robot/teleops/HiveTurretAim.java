@@ -24,8 +24,10 @@ public final class HiveTurretAim {
     public static double BLUE_HIVE_X = 84.25;
     public static double AUDIENCE_CELL_Y = 53.42;
     public static double SCORING_CELL_Y = 90.57;
-    /** Measured encoder ticks for one full turret turn. */
-    public static double TICKS_PER_TURRET_REV = 711.0;
+    /**
+     * East Loop Components encoder ticks for one full turret turn, measured on the robot.
+     */
+    public static double TICKS_PER_TURRET_REV = 7271.0;
     /** +1: positive power turns this turret left (counterclockwise), negative turns it right. */
     public static double TURRET_DIRECTION = 1.0;
     /** Where the turret points at encoder zero, relative to robot forward (CCW degrees). */

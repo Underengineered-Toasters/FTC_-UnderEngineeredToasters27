@@ -109,6 +109,9 @@ abstract class HiveTipDetectionTeleOpBase extends LinearOpMode {
             double power = aiming ? HiveTurretAim.power(turretTarget, turretAngle) : 0.0;
             robot.turretSystem.setPower(power);
 
+            if (robot.turretSystem.getFault() != null) {
+                telemetry.addData("TURRET STOPPED", robot.turretSystem.getFault());
+            }
             telemetry.addData("Aiming", !robot.isOdometryReady() ? "OFF: no odometry"
                     : tipped ? "OFF: hive tipped" : power == 0.0 ? "ON TARGET" : "MOVING");
             telemetry.addData("Hive last check", "%s (last tilt %.1f deg)", cell.lastKnown, cell.tiltDeg);

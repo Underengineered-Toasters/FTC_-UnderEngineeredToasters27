@@ -84,6 +84,7 @@ public abstract class CompetitionTeleOpBase extends LinearOpMode {
             telemetry.addData("Turret", robot.turretSystem.isAvailable()
                     ? String.format("power %.2f", robot.turretSystem.getPower())
                     : "motor 'turret' not found in Robot Configuration");
+            if (robot.turretSystem.getFault() != null) telemetry.addData("TURRET STOPPED", robot.turretSystem.getFault());
             telemetry.addData("Automatic G2 Y", auto ? "ON" : "OFF"); telemetry.update();
         }
         robot.drive(0, 0, 0); robot.intakeSystem.stopIntake(); robot.loaderSystem.setPower(Loader.REST_POWER); if (robot.shooter != null) robot.shooter.stop(); robot.turretSystem.stopTurret(); robot.close();

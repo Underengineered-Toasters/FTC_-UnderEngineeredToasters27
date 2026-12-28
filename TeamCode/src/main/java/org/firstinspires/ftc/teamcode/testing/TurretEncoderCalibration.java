@@ -21,6 +21,7 @@ public class TurretEncoderCalibration extends LinearOpMode {
         telemetry.addLine("Hold D-pad LEFT or RIGHT to rotate slowly. Release to stop.");
         telemetry.addLine("Rotate exactly one full turn, returning to the mark.");
         telemetry.addLine("Read the absolute encoder change as ticks per turret revolution.");
+        telemetry.addLine("RIGHT is positive power: if ticks go DOWN, set Turret.ENCODER_REVERSED = true.");
         telemetry.update();
         waitForStart();
 

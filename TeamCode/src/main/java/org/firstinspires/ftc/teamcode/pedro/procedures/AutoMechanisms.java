@@ -9,8 +9,8 @@ import com.qualcomm.robotcore.util.Range;
 import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.robotcore.external.hardware.camera.WebcamName;
 import org.firstinspires.ftc.teamcode.pedro.Constants;
-import org.firstinspires.ftc.teamcode.pedro.PollenVision;
-import org.firstinspires.ftc.vision.opencv.Circle;
+// import org.firstinspires.ftc.teamcode.pedro.PollenVision;
+// import org.firstinspires.ftc.vision.opencv.Circle;
 import org.firstinspires.ftc.teamcode.robot.subsystems.EncoderDualShooterSubsystem;
 import org.firstinspires.ftc.teamcode.robot.subsystems.ShooterSubsystem;
 import org.firstinspires.ftc.teamcode.robot.subsystems.Intake;
@@ -48,10 +48,6 @@ public final class AutoMechanisms {
     public static boolean FEED_IF_HIVE_UNKNOWN = true;
 
     // --- Turret (ASSUMED values: calibrate on the robot) ---
-    /** Encoder ticks per turret degree: 537.7 CPR motor x 110:20 gearing / 360. */
-    public static double TURRET_TICKS_PER_DEG = 537.7 * (110.0 / 20.0) / 360.0;
-    /** +1 if positive turret power turns counter-clockwise (seen from above), else -1. */
-    public static double TURRET_DIRECTION = -1.0;
     /** Shooter direction at turret zero relative to robot heading; 180 = toward the robot back. */
     public static double TURRET_ZERO_OFFSET_DEG = 180.0;
     /** Turret will not be commanded past +/- this angle from zero. */
@@ -72,10 +68,10 @@ public final class AutoMechanisms {
     private final Turret turretMotor;     // null until "turret" is configured
     private final AprilTagVision vision;  // null until the webcam is configured
 
-    private PollenVision pollen;
-    private String pollenStatus = "Not configured";
-    private Circle pollenTarget;
-    private long lastPollenRead;
+    // private PollenVision pollen;
+    // private String pollenStatus = "Not configured";
+    // private Circle pollenTarget;
+    // private long lastPollenRead;
     private boolean waitingForBlueAudience;
     private long blueWaitStartNanos;
 
@@ -85,7 +81,6 @@ public final class AutoMechanisms {
     private double targetRpm;
     private double turretTargetDeg;
     private Double fixedTurretDeg;
-    private boolean useMeasuredTurretCalibration;
     private String lastShot = "None";
 
     public AutoMechanisms(HardwareMap hardwareMap, AutoAim.Alliance alliance) {
@@ -125,16 +120,16 @@ public final class AutoMechanisms {
             vision = null;
         }
 
-        try {
-            WebcamName camera = hardwareMap.tryGet(WebcamName.class, PollenVision.CAMERA_NAME);
-            if (camera != null) {
-                // Leave the Driver Station preview to the AprilTag portal.
-                if (camera.isAttached()) pollen = new PollenVision(camera, false);
-                else pollenStatus = "Disconnected";
-            }
-        } catch (RuntimeException e) {
-            pollenStatus = "Open failed: " + e.getClass().getSimpleName();
-        }
+        // try {
+        //     WebcamName camera = hardwareMap.tryGet(WebcamName.class, PollenVision.CAMERA_NAME);
+        //     if (camera != null) {
+        //         // Leave the Driver Station preview to the AprilTag portal.
+        //         if (camera.isAttached()) pollen = new PollenVision(camera, false);
+        //         else pollenStatus = "Disconnected";
+        //     }
+        // } catch (RuntimeException e) {
+        //     pollenStatus = "Open failed: " + e.getClass().getSimpleName();
+        // }
     }
 
     /** Init-safe: reads the camera only, commands no motors. */
@@ -148,10 +143,10 @@ public final class AutoMechanisms {
             }
         }
         // Sample at 10 Hz for telemetry without taking drive control from Pedro.
-        if (pollen != null && (lastPollenRead == 0 || now - lastPollenRead >= 100_000_000L)) {
-            lastPollenRead = now;
-            pollenTarget = pollen.largestPollen();
-        }
+        // if (pollen != null && (lastPollenRead == 0 || now - lastPollenRead >= 100_000_000L)) {
+            // lastPollenRead = now;
+            // pollenTarget = pollen.largestPollen();
+        // }
     }
 
     /** Runs one control step for every mechanism. Call once per loop after follower.update(). */
@@ -171,7 +166,7 @@ public final class AutoMechanisms {
             // No turret: nothing to aim; shots rely on the robot's path heading.
         } else if ((fixedTurretDeg != null || shooting || TRACK_WHILE_DRIVING) && !turretAimed()) {
             double error = turretTargetDeg - turretDeg();
-            turretMotor.setPower((useMeasuredTurretCalibration ? HiveTurretAim.TURRET_DIRECTION : TURRET_DIRECTION)
+            turretMotor.setPower(HiveTurretAim.TURRET_DIRECTION
                     * Range.clip(TURRET_KP * error, -TURRET_MAX_POWER, TURRET_MAX_POWER));
         } else {
             turretMotor.stopTurret();
@@ -218,8 +213,6 @@ public final class AutoMechanisms {
 
     /** Preset angles are CCW degrees from the encoder reset at INIT. */
     void holdTurretDeg(double degrees) {
-        // Keep the same encoder scale and sign when this route returns to dynamic aiming.
-        useMeasuredTurretCalibration = true;
         fixedTurretDeg = Range.clip(degrees, -TURRET_LIMIT_DEG, TURRET_LIMIT_DEG);
     }
 
@@ -305,11 +298,8 @@ public final class AutoMechanisms {
             intake.stopIntake();
         }
         if (turretMotor != null) turretMotor.stopTurret();
-        try {
-            if (vision != null) vision.close();
-        } finally {
-            if (pollen != null) pollen.close();
-        }
+        if (vision != null) vision.close();
+        // if (pollen != null) pollen.close();
     }
 
     // --- State ---
@@ -340,9 +330,7 @@ public final class AutoMechanisms {
     }
 
     private double turretDeg() {
-        int ticks = turretMotor.getCurrentPosition();
-        return useMeasuredTurretCalibration ? HiveTurretAim.turretAngleDeg(ticks)
-                : TURRET_DIRECTION * ticks / TURRET_TICKS_PER_DEG;
+        return HiveTurretAim.turretAngleDeg(turretMotor.getCurrentPosition());
     }
 
     public void addTelemetry(Telemetry telemetry) {
@@ -363,6 +351,8 @@ public final class AutoMechanisms {
             telemetry.addData("Turret", "DISABLED");
         } else if (turretMotor == null) {
             telemetry.addData("Turret", "NOT INSTALLED (would aim %.1f deg)", turretTargetDeg);
+        } else if (turretMotor.getFault() != null) {
+            telemetry.addData("Turret", "STOPPED: %s", turretMotor.getFault());
         } else {
             telemetry.addData("Turret", "target %.1f / at %.1f deg%s", turretTargetDeg, turretDeg(),
                     turretAimed() ? " AIMED" : "");
@@ -370,14 +360,14 @@ public final class AutoMechanisms {
         telemetry.addData("AprilTag camera", vision == null ? AprilTagVision.CAMERA_NAME + " / Not configured"
                 : vision.getCameraStatus());
         telemetry.addData("HIVE", vision == null ? "UNKNOWN (no camera)" : hive.status());
-        telemetry.addData("Pollen camera", "%s / %s", PollenVision.CAMERA_NAME,
-                pollen == null ? pollenStatus : pollen.portal().getCameraState());
-        if (pollenTarget != null) {
-            telemetry.addData("Pollen (px)", "center %.0f, %.0f / radius %.1f",
-                    pollenTarget.getX(), pollenTarget.getY(), pollenTarget.getRadius());
-        } else {
-            telemetry.addData("Pollen", "No detection");
-        }
+        // telemetry.addData("Pollen camera", "%s / %s", PollenVision.CAMERA_NAME,
+                // pollen == null ? pollenStatus : pollen.portal().getCameraState());
+        // if (pollenTarget != null) {
+            // telemetry.addData("Pollen (px)", "center %.0f, %.0f / radius %.1f",
+                    // pollenTarget.getX(), pollenTarget.getY(), pollenTarget.getRadius());
+        // } else {
+            // telemetry.addData("Pollen", "No detection");
+        // }
         if (waitingForBlueAudience) telemetry.addLine("Waiting for Blue Audience AprilTag (38-41)");
         telemetry.addData("Last shot", lastShot);
     }
