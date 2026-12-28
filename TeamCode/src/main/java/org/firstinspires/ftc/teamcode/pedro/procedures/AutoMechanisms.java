@@ -4,6 +4,7 @@ import com.acmerobotics.dashboard.config.Config;
 import com.pedropathing.math.Pose;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.HardwareMap;
+import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.robotcore.util.Range;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
@@ -12,8 +13,9 @@ import org.firstinspires.ftc.teamcode.pedro.Constants;
 // import org.firstinspires.ftc.teamcode.pedro.PollenVision;
 // import org.firstinspires.ftc.vision.opencv.Circle;
 import org.firstinspires.ftc.teamcode.robot.subsystems.EncoderDualShooterSubsystem;
-import org.firstinspires.ftc.teamcode.robot.subsystems.ShooterSubsystem;
 import org.firstinspires.ftc.teamcode.robot.subsystems.Intake;
+import org.firstinspires.ftc.teamcode.robot.subsystems.Robot;
+import org.firstinspires.ftc.teamcode.robot.subsystems.ShooterSubsystem;
 import org.firstinspires.ftc.teamcode.robot.subsystems.Turret;
 import org.firstinspires.ftc.teamcode.robot.teleops.AprilTagTargets;
 import org.firstinspires.ftc.teamcode.robot.teleops.AprilTagVision;
@@ -60,12 +62,14 @@ public final class AutoMechanisms {
 
     private static final String INTAKE_NAME = "intake";
     private static final String TURRET_NAME = "turret";
+    private static final String FLOWER_RAMP_NAME = "flowerRamp";
 
     private final HiveTracker hive;
     private final EncoderDualShooterSubsystem dualShooter; // motors "shooter1" and "shooter2"
     private final ShooterSubsystem shooter;               // fallback single servo shooter
     private final Intake intake;          // null until "intake" is configured
     private final Turret turretMotor;     // null until "turret" is configured
+    private final Servo flowerRamp;       // null until "flowerRamp" is configured
     private final AprilTagVision vision;  // null until the webcam is configured
 
     // private PollenVision pollen;
@@ -78,6 +82,7 @@ public final class AutoMechanisms {
     private boolean shooting;
     private boolean feeding;
     private boolean intaking;
+    private boolean flowerRampDeployed;
     private double targetRpm;
     private double turretTargetDeg;
     private Double fixedTurretDeg;
@@ -119,6 +124,9 @@ public final class AutoMechanisms {
         } else {
             vision = null;
         }
+
+        flowerRamp = hardwareMap.tryGet(Servo.class, FLOWER_RAMP_NAME);
+        setFlowerRampDeployed(false);
 
         // try {
         //     WebcamName camera = hardwareMap.tryGet(WebcamName.class, PollenVision.CAMERA_NAME);
@@ -288,10 +296,23 @@ public final class AutoMechanisms {
 
     public void setIntaking(boolean on) { intaking = on; }
 
+    /** Deploys or retracts the flower ramp servo using Robot's calibrated positions. */
+    public void setFlowerRampDeployed(boolean deployed) {
+        flowerRampDeployed = deployed;
+        if (flowerRamp != null) {
+            flowerRamp.setPosition(deployed ? Robot.FLOWER_RAMP_DEPLOYED : Robot.FLOWER_RAMP_RETRACTED);
+        }
+    }
+
+    public boolean isFlowerRampDeployed() {
+        return flowerRampDeployed;
+    }
+
     public void stop() {
         shooting = false;
         feeding = false;
         intaking = false;
+        setFlowerRampDeployed(false);
         if (dualShooter != null) dualShooter.stop();
         if (shooter != null) shooter.stop();
         if (intake != null) {
@@ -369,6 +390,10 @@ public final class AutoMechanisms {
             // telemetry.addData("Pollen", "No detection");
         // }
         if (waitingForBlueAudience) telemetry.addLine("Waiting for Blue Audience AprilTag (38-41)");
+        telemetry.addData("flowerRamp", flowerRamp == null
+                ? "NOT INSTALLED"
+                : String.format("%s (%.3f)", flowerRampDeployed ? "DEPLOYED" : "RETRACTED",
+                        flowerRamp.getPosition()));
         telemetry.addData("Last shot", lastShot);
     }
 }

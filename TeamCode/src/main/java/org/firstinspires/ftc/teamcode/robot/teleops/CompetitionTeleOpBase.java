@@ -58,15 +58,10 @@ public abstract class CompetitionTeleOpBase extends LinearOpMode {
             else if (robot.shooter != null) robot.shooter.stop();
             robot.update();
             telemetry.addData("Flower ramp G1 A", ramp ? "DEPLOYED" : "RETRACTED");
-            telemetry.addData("flowerRamp1 deployed / retracted", "%.3f / %.3f",
-                    Robot.FLOWER_RAMP_1_DEPLOYED, Robot.FLOWER_RAMP_1_RETRACTED);
-            telemetry.addData("flowerRamp2 deployed / retracted", "%.3f / %.3f",
-                    Robot.FLOWER_RAMP_2_DEPLOYED, Robot.FLOWER_RAMP_2_RETRACTED);
-            telemetry.addData("flowerRamp1 status", robot.flowerRampServo1 != null
+            telemetry.addData("flowerRamp deployed / retracted", "%.3f / %.3f",
+                    Robot.FLOWER_RAMP_DEPLOYED, Robot.FLOWER_RAMP_RETRACTED);
+            telemetry.addData("flowerRamp status", robot.flowerRampServo1 != null
                     ? String.format("mapped, current %.3f", robot.flowerRampServo1.getPosition())
-                    : "NOT FOUND in Robot Configuration");
-            telemetry.addData("flowerRamp2 status", robot.flowerRampServo2 != null
-                    ? String.format("mapped, current %.3f", robot.getFlowerRampServo2Position())
                     : "NOT FOUND in Robot Configuration");
             telemetry.addData("Odom (G1 X zeroes X/Y, B also heading)", robot.isOdometryReady()
                     ? String.format("X %.1f Y %.1f H %.1f", robot.getFieldX(), robot.getFieldY(),
