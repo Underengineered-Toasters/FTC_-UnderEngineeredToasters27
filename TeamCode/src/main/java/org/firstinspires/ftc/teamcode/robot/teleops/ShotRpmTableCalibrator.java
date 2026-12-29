@@ -1,5 +1,4 @@
-package org.firstinspires.ftc.teamcode.robot.teleops;
-
+package org.firstinspires.ftc.teamcode.robot.teleops;//
 import com.acmerobotics.dashboard.FtcDashboard;
 import com.acmerobotics.dashboard.config.Config;
 import com.acmerobotics.dashboard.telemetry.MultipleTelemetry;
@@ -28,7 +27,7 @@ import java.util.Locale;
  *  - A: Run shooter and intake at the lower RPM preset
  *  - B: Run shooter and intake at the higher RPM preset
  *  - Left bumper: Stop shooter and intake
- *  - X: Record current (target RPM, measured RPM) entry into the table
+ *  - X: Record current (target RPM, measured RPM) entry into the table (only while running)
  *  - Y: Print full sorted Target RPM -> Measured RPM table to Logcat / Telemetry
  */
 @Config
@@ -182,7 +181,7 @@ public class ShotRpmTableCalibrator extends LinearOpMode {
                 telemetry.addData("Shooter 1 power", "%.3f", shooter.getMasterPower());
                 telemetry.addData("Shooter 2 measured RPM", "%.1f", shooter2Rpm);
                 telemetry.addData("Shooter 2 power", "%.3f", shooter.getFollowerPower());
-                publishTelemetry(targetRpm, measuredRpm, running);
+                publishTelemetry(targetRpm, shooter1Rpm, shooter2Rpm, measuredRpm, running);
                 telemetry.update();
             }
         } finally {
@@ -270,13 +269,16 @@ public class ShotRpmTableCalibrator extends LinearOpMode {
         telemetry.addLine(sb.toString());
     }
 
-    private void publishTelemetry(double targetRpm, double measuredRpm, boolean running) {
+    private void publishTelemetry(
+            double targetRpm, double shooter1Rpm, double shooter2Rpm,
+            double measuredRpm, boolean running) {
         telemetry.addData("Status", running ? "RUNNING" : "STOPPED");
         telemetry.addData("Target RPM", "%.2f", targetRpm);
         telemetry.addData("Measured RPM", Double.isFinite(measuredRpm)
                 ? String.format(Locale.US, "%.1f", measuredRpm) : "Unavailable");
         telemetry.addData("Shooter Power", "%.3f", lastOutputPower);
-        telemetry.addData("PIDF", Double.isFinite(measuredRpm) ? "Enabled" : "Disabled");
+        telemetry.addData("Shooter 1 PIDF Status", Double.isFinite(shooter1Rpm) ? "Enabled" : "Fallback (FF)");
+        telemetry.addData("Shooter 2 PIDF Status", Double.isFinite(shooter2Rpm) ? "Enabled" : "Fallback (FF)");
         telemetry.addData("FF Power", "%.3f", lastFeedforwardPower);
         telemetry.addData("Shooter 1 PIDF", "P=%.6f I=%.6f D=%.9f F=%.3f",
                 SHOOTER_1_KP, SHOOTER_1_KI, SHOOTER_1_KD, SHOOTER_1_KF);
