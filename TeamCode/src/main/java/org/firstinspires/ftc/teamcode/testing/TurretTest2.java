@@ -2,7 +2,7 @@ package org.firstinspires.ftc.teamcode.testing;
 
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
-import org.firstinspires.ftc.teamcode.robot.subsystems.turret;
+import org.firstinspires.ftc.teamcode.robot.subsystems.Turret;
 
 /**
  * TurretTest2 OpMode to test the new rotateTo(deg) function on the turret subsystem.
@@ -17,7 +17,7 @@ import org.firstinspires.ftc.teamcode.robot.subsystems.turret;
 @TeleOp(name = "Turret Test 2 (rotateTo)", group = "Testing")
 public class TurretTest2 extends LinearOpMode {
 
-    private final turret turretSubsystem = new turret();
+    private final Turret turretSubsystem = new Turret();
 
     @Override
     public void runOpMode() {

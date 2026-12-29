@@ -1,6 +1,5 @@
 package org.firstinspires.ftc.teamcode.pedro;
 
-import com.acmerobotics.dashboard.config.Config;
 import com.pedropathing.algorithm.Foresight;
 import com.pedropathing.algorithm.ForesightConfig;
 import com.pedropathing.controllers.Controller;
@@ -9,54 +8,54 @@ import com.pedropathing.math.Matrix;
 import com.pedropathing.math.Vector2D;
 import com.pedropathing.revhub.drivetrains.Mecanum;
 import com.pedropathing.revhub.drivetrains.MecanumConfig;
-import com.pedropathing.revhub.localizers.Encoder;
-import com.pedropathing.revhub.localizers.RevHubIMU;
-import com.pedropathing.revhub.localizers.TwoWheelConfig;
-import com.pedropathing.revhub.localizers.TwoWheelLocalizer;
-import com.qualcomm.hardware.rev.RevHubOrientationOnRobot;
+import com.pedropathing.revhub.localizers.PinpointConfig;
+import com.pedropathing.revhub.localizers.PinpointLocalizer;
+import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
+import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 
 /** Hardware and calibrated Pedro Pathing configuration for the competition robot. */
-@Config
 public final class Constants {
-    private Constants() {}
+    private Constants() { }
 
     /** Safety switch for generated autonomous paths. Set true only after confirming localization. */
     public static final boolean AUTONOMOUS_ARMED = true;
 
-    public static final MecanumConfig drivetrainConfig = new MecanumConfig(c -> {
+    // Pedro autonomous only. Disabling the shooter or intake prevents shot feeding.
+    public static final boolean ENABLE_SHOOTER = false;
+    public static final boolean ENABLE_INTAKE = false;
+    public static final boolean ENABLE_TURRET = true;
+
+    public static MecanumConfig drivetrainConfig = new MecanumConfig(c -> {
         c.frontLeftName.set("frontleft");
         c.frontRightName.set("frontright");
         c.backLeftName.set("backleft");
         c.backRightName.set("backright");
-
+        c.powerThreshold.set(0.0);
+        // Must match Robot.initDriveAndOdometry() for the corrected Control Hub configuration.
         c.frontLeftDirection.set(DcMotorSimple.Direction.REVERSE);
         c.frontRightDirection.set(DcMotorSimple.Direction.FORWARD);
-        c.backLeftDirection.set(DcMotorSimple.Direction.FORWARD);
-        c.backRightDirection.set(DcMotorSimple.Direction.REVERSE);
+        c.backLeftDirection.set(DcMotorSimple.Direction.REVERSE);
+        c.backRightDirection.set(DcMotorSimple.Direction.FORWARD);
         c.manualBrakeMode.set(true);
     });
 
-    // Values measured with the team's Two Wheel AutoTune procedure.
-    public static final TwoWheelConfig localizerConfig = new TwoWheelConfig(c -> {
-        // The dedicated odometry pods are connected to the encoder pins of these motor ports.
-        c.xPodName.set("frontleft");
-        c.yPodName.set("frontright");
-        c.imuName.set("imu");
-        c.xPodOffset.set(-3.793554066902618);
-        c.yPodOffset.set(-6.191647312322701);
-        c.forwardTicksToInches.set(0.0016335172015208453);
-        c.strafeTicksToInches.set(0.0018013083543485444);
-        c.xPodDirection.set(Encoder.FORWARD);
-        c.yPodDirection.set(Encoder.FORWARD);
-        c.imu.set(new RevHubIMU(new RevHubOrientationOnRobot(
-                RevHubOrientationOnRobot.LogoFacingDirection.FORWARD,
-                RevHubOrientationOnRobot.UsbFacingDirection.RIGHT
-        )));
+    // goBILDA Pinpoint: both pods plug into the Pinpoint, which supplies X, Y and heading (own IMU).
+    // Offsets use goBILDA's convention (inches, measured from the robot's center of rotation):
+    //   xPodOffset = sideways distance of the FORWARD-measuring pod; LEFT of center is positive.
+    //   yPodOffset = forward distance of the STRAFE-measuring pod; FORWARD of center is positive.
+    // TODO: confirm signs on the robot (spin-in-place test in OdometryCalibrationDrive).
+    public static PinpointConfig localizerConfig = new PinpointConfig(c -> {
+        c.name.set("pinpoint");
+        c.xPodOffset.set(-2.2475);
+        c.yPodOffset.set(-6.0830);
+        c.xPodDirection.set(GoBildaPinpointDriver.EncoderDirection.REVERSED);
+        c.yPodDirection.set(GoBildaPinpointDriver.EncoderDirection.FORWARD);
+        c.podType.set(GoBildaPinpointDriver.GoBildaOdometryPods.goBILDA_4_BAR_POD);
     });
 
-    public static final ForesightConfig foresightConfig = new ForesightConfig(c -> {
+    public static ForesightConfig foresightConfig = new ForesightConfig(c -> {
         Controller primaryForward = Controller.proportional(0.3);
         Controller secondaryForward = Controller.proportional(0.1);
         Controller primaryStrafe = Controller.proportional(0.3);
@@ -66,7 +65,7 @@ public final class Constants {
         c.strafeTranslational.set(Controller.piecewise(secondaryStrafe).put(2.5, primaryStrafe));
         c.coast.set(Controller.proportionalFeedforward(0.010978350889324107));
         c.brake.set(Controller.proportionalFeedforward(0.008731598255925491));
-        c.headingFeedback.set(Controller.proportional(5.258721785960744));
+        c.headingFeedback.set(Controller.proportional(2.5));
         c.headingBrakeCoefficients.set(Vector2D.cartesian(0.05642143125655298, 0.0063829525363003695));
         c.linearBrakeCoefficients.set(Matrix.diag(0.10605894992901523, 0.08719146175596092));
         c.quadraticBrakeCoefficients.set(Matrix.diag(0.0014663966976606565, 0.0013837064502458813));
@@ -79,9 +78,22 @@ public final class Constants {
         c.headingConstraint.set(3.4);
     });
 
+    public static final String FRONTLEFT = "frontleft";
+    public static final String FRONTRIGHT = "frontright";
+    public static final String BACKLEFT = "backleft";
+    public static final String BACKRIGHT = "backright";
+    /** Drive motor names, in Pedro's FL, FR, BL, BR order. */
+    public static final String[] DRIVE_MOTOR_NAMES = {FRONTLEFT, FRONTRIGHT, BACKLEFT, BACKRIGHT};
+
     public static Follower create(HardwareMap hardwareMap) {
+        // Pedro never sets the run mode, and a motor keeps the mode its last OpMode left it in.
+        // Pedro drives with raw power, so force open-loop: in RUN_USING_ENCODER, power 0 makes
+        // the hub's velocity loop actively hold zero speed, which can buzz and draw current.
+        for (String name : DRIVE_MOTOR_NAMES) {
+            hardwareMap.get(DcMotor.class, name).setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+        }
         return new Follower(
-                new TwoWheelLocalizer(hardwareMap, localizerConfig),
+                new PinpointLocalizer(hardwareMap, localizerConfig),
                 new Mecanum(hardwareMap, drivetrainConfig),
                 new Foresight(foresightConfig)
         );

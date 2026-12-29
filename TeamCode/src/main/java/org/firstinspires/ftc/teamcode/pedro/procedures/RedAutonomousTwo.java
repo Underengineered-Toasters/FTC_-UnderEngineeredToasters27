@@ -7,30 +7,52 @@ import com.pedropathing.math.Pose;
 import com.pedropathing.paths.Path;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 
+import static com.pedropathing.ivy.commands.Commands.waitMs;
+import static com.pedropathing.ivy.commands.Commands.instant;
 import static com.pedropathing.ivy.groups.Groups.sequential;
-import static com.pedropathing.ivy.pedro.PedroCommands.follow;
 
+/** Blue Autonomous Two rotated 180 degrees about field center for the upper Red start. */
 @Autonomous(name = "RedAutonomousTwo", group = "Autonomous")
 public class RedAutonomousTwo extends PedroAutonomousBase {
     private final PoseFactory poses = PoseFactory.degrees();
-    private final Pose start = poses.of(58.6614, 10.8093, 270);
-    private final Pose startToShootEnd = poses.of(59.0113, 10.7598, 270);
-    private final Pose gardenEnd = poses.of(13.5686, 10.9092, 180);
-    private final Pose pollenEnd = poses.of(15.2816, 46.7448, 180);
-    private final Pose pollenControl = poses.of(20.811, 53.3767, 0);
-    private final Pose returnEnd = poses.of(36.3087, 33.962, 180);
-    private final Pose returnControl = poses.of(23.3985, 31.6416, 0);
-    private final Pose parkEnd = poses.of(11.0715, 96.2541, 180);
-    private final Pose parkControl = poses.of(10.3131, 65.4271, 0);
+    private final Pose start = poses.of(59.7179, 133.2, 90);
+    private final Pose point1 = poses.of(67.718, 127, 90);
+    private final Pose point2 = poses.of(46.92, 127, 90);
+    private final Pose point3 = poses.of(46.92, 128.2, 90);
+    private final Pose point4 = poses.of(64.08, 127.74, 270);
+    private final Pose point4Control = poses.of(54.62, 121.05, 270);
+    private final Pose point5 = poses.of(60.52, 33.26, 270);
+    private final Pose point6 = poses.of(9.16, 116.23, 270);
+    private final Pose point6Control = poses.of(75.2, 135.42, 270);
 
+    @Override protected AutoAim.Alliance alliance() { return AutoAim.Alliance.RED; }
     @Override protected Pose startPose() { return start; }
-    @Override protected Command autoRoutine() {
-        return sequential(follow(follower, startToShoot()), follow(follower, shootToGarden()),
-                follow(follower, shootToPollen()), follow(follower, pollenToShoot()), follow(follower, park()));
+    // The field rotation preserves the Blue routine's robot-relative turret zero.
+    @Override protected double turretZeroOffsetDeg() { return 180.0; }
+
+    @Override
+    protected Command autoRoutine() {
+        return sequential(
+                instant(() -> mechanisms.holdTurretDeg(-9.98)),
+                drive(path1()),
+                waitMs(3000),
+                shoot(4.0),
+                instant(() -> mechanisms.resumeTurretTracking()),
+                drive(path2()),
+                intaking(path3(), 2.0),
+                instant(() -> mechanisms.holdTurretDeg(-185.15)),
+                drive(path4()),
+                shoot(4.0),
+                instant(() -> mechanisms.holdTurretDeg(0)),
+                intaking(path5()),
+                shoot(4.0),
+                drive(path6()));
     }
-    private Path startToShoot() { return Paths.line(start, startToShootEnd).linear(start, startToShootEnd); }
-    private Path shootToGarden() { return Paths.line(startToShootEnd, gardenEnd).linear(startToShootEnd, gardenEnd); }
-    private Path shootToPollen() { return Paths.curve(gardenEnd, pollenControl, pollenEnd).linear(gardenEnd, pollenEnd); }
-    private Path pollenToShoot() { return Paths.curve(pollenEnd, returnControl, returnEnd).linear(pollenEnd, returnEnd); }
-    private Path park() { return Paths.curve(returnEnd, parkControl, parkEnd).linear(returnEnd, parkEnd); }
+
+    private Path path1() { return Paths.line(start, point1).linear(start, point1); }
+    private Path path2() { return Paths.line(point1, point2).linear(point1, point2); }
+    private Path path3() { return Paths.line(point2, point3).linear(point2, point3); }
+    private Path path4() { return Paths.curve(point3, point4Control, point4).linear(point3, point4); }
+    private Path path5() { return Paths.line(point4, point5).linear(point4, point5); }
+    private Path path6() { return Paths.curve(point5, point6Control, point6).linear(point5, point6); }
 }
