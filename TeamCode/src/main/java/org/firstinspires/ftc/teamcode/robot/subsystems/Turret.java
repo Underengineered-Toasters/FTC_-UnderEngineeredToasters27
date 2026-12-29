@@ -72,8 +72,9 @@ public class Turret {
     /** For automatic aiming: cuts power for good once the encoder stops agreeing with the motor. */
     public void setPower(double power) {
         if (turretMotor != null) {
-            fault = watchdog.check(power, getCurrentPosition(), System.nanoTime() / 1e9);
-            drive(fault == null ? power : 0.0);
+            double seconds = System.nanoTime() / 1e9;
+            fault = watchdog.check(power, getCurrentPosition(), seconds);
+            drive(watchdog.output(power, seconds));
         }
     }
 

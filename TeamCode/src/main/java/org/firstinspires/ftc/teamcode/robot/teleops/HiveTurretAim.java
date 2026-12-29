@@ -27,8 +27,8 @@ public final class HiveTurretAim {
     /**
      * East Loop Components encoder ticks for one full turret turn, measured on the robot.
      */
-    public static double TICKS_PER_TURRET_REV = 7271.0;
-    /** +1: positive power turns this turret left (counterclockwise), negative turns it right. */
+    public static double TICKS_PER_TURRET_REV = 7415.0;
+    /** +1: positive motor power turns the turret left (counterclockwise), -1: right. */
     public static double TURRET_DIRECTION = 1.0;
     /** Where the turret points at encoder zero, relative to robot forward (CCW degrees). */
     public static double TURRET_ZERO_OFFSET_DEG = 0.0;
@@ -36,7 +36,7 @@ public final class HiveTurretAim {
     public static double TURRET_LIMIT_DEG = 170.0;
 
     public static double KP = 0.012;
-    public static double MIN_POWER = 0.08;
+    public static double MIN_POWER = 0.15;
     public static double MAX_POWER = 0.30;
     public static double TOLERANCE_DEG = 2.0;
 
