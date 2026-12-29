@@ -329,6 +329,16 @@ public abstract class PedroAutonomousBase extends LinearOpMode {
                 stop);
     }
 
+    /** Deploys the flower ramp servo inside a {@code sequential(...)} auto routine. */
+    protected Command deployFlowerRamp() {
+        return instant(() -> mechanisms.setFlowerRampDeployed(true));
+    }
+
+    /** Retracts the flower ramp servo inside a {@code sequential(...)} auto routine. */
+    protected Command retractFlowerRamp() {
+        return instant(() -> mechanisms.setFlowerRampDeployed(false));
+    }
+
     // This describes the commanded action. Pinpoint speed shows the actual motion, even in HOLD.
     static String actionLabel(Follower.Mode mode, AutoMechanisms mechanisms, boolean complete) {
         if (complete) return "ROUTE COMPLETE";

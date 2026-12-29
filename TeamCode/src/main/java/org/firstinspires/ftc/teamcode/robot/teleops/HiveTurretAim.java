@@ -20,6 +20,18 @@ public final class HiveTurretAim {
     public static double START_PIVOT_X = 4.0;
     public static double START_PIVOT_Y = 6.75;
 
+    /**
+     * TeleOp starts, as odometry values (pivot minus START_PIVOT), mirror images of each other.
+     * Red: red wall, far side from the audience, intake facing the audience.
+     * Blue: blue wall, far side from the audience, intake facing the audience.
+     */
+    public static double RED_START_X = 2.75;
+    public static double RED_START_Y = 133.25;
+    public static double RED_START_HEADING_DEG = -90.0;
+    public static double BLUE_START_X = 133.25;
+    public static double BLUE_START_Y = 133.25;
+    public static double BLUE_START_HEADING_DEG = -90.0;
+
     public static double RED_HIVE_X = 59.25;
     public static double BLUE_HIVE_X = 84.25;
     public static double AUDIENCE_CELL_Y = 53.42;
@@ -27,8 +39,8 @@ public final class HiveTurretAim {
     /**
      * East Loop Components encoder ticks for one full turret turn, measured on the robot.
      */
-    public static double TICKS_PER_TURRET_REV = 7271.0;
-    /** +1: positive power turns this turret left (counterclockwise), negative turns it right. */
+    public static double TICKS_PER_TURRET_REV = 7415.0;
+    /** +1: positive motor power turns the turret left (counterclockwise), -1: right. */
     public static double TURRET_DIRECTION = 1.0;
     /** Where the turret points at encoder zero, relative to robot forward (CCW degrees). */
     public static double TURRET_ZERO_OFFSET_DEG = 0.0;
@@ -36,11 +48,17 @@ public final class HiveTurretAim {
     public static double TURRET_LIMIT_DEG = 170.0;
 
     public static double KP = 0.012;
-    public static double MIN_POWER = 0.08;
+    public static double MIN_POWER = 0.15;
     public static double MAX_POWER = 0.30;
     public static double TOLERANCE_DEG = 2.0;
 
     private HiveTurretAim() { }
+
+    /** Odometry {x, y, heading radians} where this alliance's TeleOp starts. */
+    public static double[] startPose(boolean blue) {
+        return blue ? new double[] {BLUE_START_X, BLUE_START_Y, Math.toRadians(BLUE_START_HEADING_DEG)}
+                : new double[] {RED_START_X, RED_START_Y, Math.toRadians(RED_START_HEADING_DEG)};
+    }
 
     public static boolean targetsAudienceCell(double odometryY) {
         // The audience cell until the turret has driven past it, then the scoring cell.

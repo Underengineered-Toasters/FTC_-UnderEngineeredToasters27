@@ -13,6 +13,7 @@ public abstract class CompetitionTeleOpBase extends LinearOpMode {
     private boolean ramp, loaderActive, auto, reversed, prevA, prevB, prevX1, prevY1, prevLoaderB2, prevY2, prevUp, prevDown;
     private double targetRpm = 2800;
     private int turretHold;
+    private boolean tracking = true, prevX2;
     protected abstract String alliance();
 
     @Override public final void runOpMode() {
@@ -21,6 +22,7 @@ public abstract class CompetitionTeleOpBase extends LinearOpMode {
         telemetry.addLine(alliance() + " competition controls ready");
         telemetry.addLine("Drive build: FL FWD, FR REV, BL REV, BR FWD + stick remap v2");
         telemetry.update(); waitForStart();
+        resetToStart();
         while (opModeIsActive()) {
             //corrected the function. if issue check wiring
             double turn = dead(gamepad1.right_stick_x);
@@ -38,8 +40,8 @@ public abstract class CompetitionTeleOpBase extends LinearOpMode {
             }
             prevLoaderB2 = gamepad2.b;
             if (gamepad1.a && !prevA) { ramp = !ramp; robot.setFlowerRampDeployed(ramp); } prevA = gamepad1.a;
-            if (gamepad1.b && !prevB) robot.setPose(0, 0, 0); prevB = gamepad1.b;
-            if (gamepad1.x && !prevX1) robot.resetOdometryXY(); prevX1 = gamepad1.x;
+            if (gamepad1.b && !prevB) resetToStart(); prevB = gamepad1.b;
+            if (gamepad1.x && !prevX1) resetToStartXY(); prevX1 = gamepad1.x;
             if (gamepad1.y && !prevY1) {
                 reversed = !reversed;
                 robot.intakeSystem.setReversed(reversed);
@@ -51,22 +53,19 @@ public abstract class CompetitionTeleOpBase extends LinearOpMode {
             if (gamepad2.dpad_down && !prevDown) targetRpm = Math.max(0, targetRpm - RPM_STEP);
             prevUp = gamepad2.dpad_up; prevDown = gamepad2.dpad_down;
             if (gamepad2.y && !prevY2) { auto = !auto; turretHold = robot.turretSystem.getCurrentPosition(); } prevY2 = gamepad2.y;
+            if (gamepad2.x && !prevX2) { tracking = !tracking; turretHold = robot.turretSystem.getCurrentPosition(); } prevX2 = gamepad2.x;
             if (gamepad2.dpad_left) { robot.turretSystem.rotateLeft(); turretHold = robot.turretSystem.getCurrentPosition(); }
             else if (gamepad2.dpad_right) { robot.turretSystem.rotateRight(); turretHold = robot.turretSystem.getCurrentPosition(); }
+            else if (tracking && robot.isOdometryReady()) { trackHive(); turretHold = robot.turretSystem.getCurrentPosition(); }
             else if (auto) holdTurret(); else robot.turretSystem.stopTurret();
             if (robot.shooter != null && (gamepad2.a || auto)) { robot.shooter.setTargetRPM(targetRpm); robot.shooter.update(); }
             else if (robot.shooter != null) robot.shooter.stop();
             robot.update();
             telemetry.addData("Flower ramp G1 A", ramp ? "DEPLOYED" : "RETRACTED");
-            telemetry.addData("flowerRamp1 deployed / retracted", "%.3f / %.3f",
-                    Robot.FLOWER_RAMP_1_DEPLOYED, Robot.FLOWER_RAMP_1_RETRACTED);
-            telemetry.addData("flowerRamp2 deployed / retracted", "%.3f / %.3f",
-                    Robot.FLOWER_RAMP_2_DEPLOYED, Robot.FLOWER_RAMP_2_RETRACTED);
-            telemetry.addData("flowerRamp1 status", robot.flowerRampServo1 != null
+            telemetry.addData("flowerRamp deployed / retracted", "%.3f / %.3f",
+                    Robot.FLOWER_RAMP_DEPLOYED, Robot.FLOWER_RAMP_RETRACTED);
+            telemetry.addData("flowerRamp status", robot.flowerRampServo1 != null
                     ? String.format("mapped, current %.3f", robot.flowerRampServo1.getPosition())
-                    : "NOT FOUND in Robot Configuration");
-            telemetry.addData("flowerRamp2 status", robot.flowerRampServo2 != null
-                    ? String.format("mapped, current %.3f", robot.getFlowerRampServo2Position())
                     : "NOT FOUND in Robot Configuration");
             telemetry.addData("Odom (G1 X zeroes X/Y, B also heading)", robot.isOdometryReady()
                     ? String.format("X %.1f Y %.1f H %.1f", robot.getFieldX(), robot.getFieldY(),
@@ -85,9 +84,28 @@ public abstract class CompetitionTeleOpBase extends LinearOpMode {
                     ? String.format("power %.2f", robot.turretSystem.getPower())
                     : "motor 'turret' not found in Robot Configuration");
             if (robot.turretSystem.getFault() != null) telemetry.addData("TURRET STOPPED", robot.turretSystem.getFault());
+            telemetry.addData("Hive tracking G2 X", !tracking ? "OFF" : robot.isOdometryReady() ? "ON (" + alliance() + ")" : "OFF: no odometry");
             telemetry.addData("Automatic G2 Y", auto ? "ON" : "OFF"); telemetry.update();
         }
         robot.drive(0, 0, 0); robot.intakeSystem.stopIntake(); robot.loaderSystem.setPower(Loader.REST_POWER); if (robot.shooter != null) robot.shooter.stop(); robot.turretSystem.stopTurret(); robot.close();
+    }
+    /** Points the turret at this alliance's hive using odometry. */
+    private void trackHive() {
+        double x = robot.getFieldX(), y = robot.getFieldY();
+        double hiveX = "RED".equals(alliance()) ? HiveTurretAim.RED_HIVE_X : HiveTurretAim.BLUE_HIVE_X;
+        double hiveY = HiveTurretAim.targetsAudienceCell(y) ? HiveTurretAim.AUDIENCE_CELL_Y : HiveTurretAim.SCORING_CELL_Y;
+        double target = HiveTurretAim.turretTargetDeg(HiveTurretAim.robotRelativeDeg(
+                HiveTurretAim.pivot(x, y), hiveX, hiveY, robot.getHeadingRadians()));
+        double angle = HiveTurretAim.turretAngleDeg(robot.turretSystem.getCurrentPosition());
+        robot.turretSystem.setPower(HiveTurretAim.power(target, angle));
+    }
+    private void resetToStart() {
+        double[] start = HiveTurretAim.startPose("BLUE".equals(alliance()));
+        robot.setPose(start[0], start[1], start[2]);
+    }
+    private void resetToStartXY() {
+        double[] start = HiveTurretAim.startPose("BLUE".equals(alliance()));
+        robot.setPose(start[0], start[1], robot.getHeadingRadians());
     }
     private void holdTurret() { int error = turretHold - robot.turretSystem.getCurrentPosition(); robot.turretSystem.setPower(Math.abs(error) < 8 ? 0 : Math.max(-HOLD_MAX, Math.min(HOLD_MAX, error * HOLD_KP))); }
     private static double dead(double value) { return Math.abs(value) < DEAD_BAND ? 0 : value; }

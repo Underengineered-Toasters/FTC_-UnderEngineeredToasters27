@@ -43,8 +43,10 @@ public class BlueAutonomousFour extends PedroAutonomousBase {
                 drive(shoot2()),
                 shoot(4.0),
                 instant(() -> mechanisms.resumeTurretTracking()),
+                deployFlowerRamp(),
                 drive(path4()),
                 intaking(intake2(), 2.0),
+                retractFlowerRamp(),
                 instant(() -> mechanisms.holdTurretDeg(90)),
                 drive(park()));
     }
