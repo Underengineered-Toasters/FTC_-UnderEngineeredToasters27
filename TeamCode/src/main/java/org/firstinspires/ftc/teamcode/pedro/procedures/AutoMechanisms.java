@@ -307,7 +307,7 @@ public final class AutoMechanisms {
     double turretTargetDeg() { return turretTargetDeg; }
     boolean isShooting() { return shooting; }
     boolean isFeeding() { return feeding; }
-    boolean isIntaking() { return intaking && intake != null; }
+    boolean isIntaking() { return intaking; }
 
     /** Missing hardware disables firing. Timed shots still keep their full stationary interval. */
     public boolean canShoot() {

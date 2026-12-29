@@ -1,6 +1,9 @@
 package org.firstinspires.ftc.teamcode.robot.subsystems;
 
 import com.acmerobotics.dashboard.config.Config;
+import com.pedropathing.drivetrain.DrivePowers;
+import com.pedropathing.follower.Follower;
+import com.pedropathing.follower.ManualDrive;
 import com.pedropathing.math.Pose;
 import com.pedropathing.revhub.localizers.PinpointLocalizer;
 import com.qualcomm.hardware.rev.RevHubOrientationOnRobot;
@@ -56,6 +59,7 @@ public class Robot {
 
     private double leftPower = 0.0;
     private double rightPower = 0.0;
+    public static volatile boolean USE_FOLLOWER = false;
 
     // ------------------------------------------------------------------
     // Odometry -> field position tracking
@@ -97,11 +101,15 @@ public class Robot {
     private boolean strafePodMoving = false;
     private long lastForwardMoveMs = 0;
     private long lastStrafeMoveMs = 0;
-
+    private Follower follower;
+    private Telemetry telemetry;
     public Robot() {
     }
 
     public void init(HardwareMap hardwareMap, Telemetry telemetry) {
+        this.telemetry = telemetry;
+        follower = Constants.create(hardwareMap);
+        follower.setPose(Pose.zero());
         initDriveAndOdometry(hardwareMap);
 
         initMatchLoader(hardwareMap);
@@ -307,12 +315,29 @@ public class Robot {
         drive(forward, 0.0, turn);
     }
 
-    /** Mecanum drive. forward/strafe/turn are each in [-1, 1]; positive strafe drives right. */
+    /** Mecanum drive. Inputs are field-relative; positive strafe drives toward field +Y. */
     public void drive(double forward, double strafe, double turn) {
-        double fl = forward + strafe + turn;
-        double fr = forward - strafe - turn;
-        double bl = forward - strafe + turn;
-        double br = forward + strafe - turn;
+        double heading = USE_FOLLOWER && follower != null
+                ? follower.pose().heading()
+                : getHeadingRadians();
+        DrivePowers robotPowers = ManualDrive.fieldCentric(forward, strafe, turn, -heading);
+
+        telemetry.addData("Drive mode", USE_FOLLOWER ? "Pedro follower" : "direct mecanum");
+        telemetry.addData("Heading", "%.2f", heading);
+        telemetry.addData("Field forward", "%.2f", forward);
+        telemetry.addData("Field strafe", "%.2f", strafe);
+        telemetry.addData("Field turn", "%.2f", turn);
+
+        if (USE_FOLLOWER && follower != null) {
+            follower.manual(robotPowers);
+            follower.update();
+            return;
+        }
+
+        double fl = robotPowers.forward() + robotPowers.strafe() + robotPowers.turn();
+        double fr = robotPowers.forward() - robotPowers.strafe() - robotPowers.turn();
+        double bl = robotPowers.forward() - robotPowers.strafe() + robotPowers.turn();
+        double br = robotPowers.forward() + robotPowers.strafe() - robotPowers.turn();
 
         // Normalize so no motor command exceeds 1.0 while keeping the requested ratios.
         double max = Math.max(

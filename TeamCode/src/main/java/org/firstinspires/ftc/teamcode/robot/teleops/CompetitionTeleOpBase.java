@@ -19,7 +19,7 @@ public abstract class CompetitionTeleOpBase extends LinearOpMode {
         telemetry = new MultipleTelemetry(telemetry, FtcDashboard.getInstance().getTelemetry());
         robot.init(hardwareMap, telemetry); robot.initOdometry(hardwareMap); turretHold = robot.turretSystem.getCurrentPosition();
         telemetry.addLine(alliance() + " competition controls ready");
-        telemetry.addLine("Drive build: FL FWD, FR REV, BL REV, BR FWD + stick remap v2"); // proves which code is deployed
+        telemetry.addLine("Drive build: FL FWD, FR REV, BL REV, BR FWD + stick remap v2");
         telemetry.update(); waitForStart();
         while (opModeIsActive()) {
             //corrected the function. if issue check wiring

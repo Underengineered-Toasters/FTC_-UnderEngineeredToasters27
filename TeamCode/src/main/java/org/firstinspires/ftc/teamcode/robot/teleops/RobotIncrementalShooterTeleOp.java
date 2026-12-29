@@ -119,7 +119,6 @@ public class RobotIncrementalShooterTeleOp extends LinearOpMode {
 
             boolean leftBumper = gamepad1.left_bumper;
             boolean rightBumper = gamepad1.right_bumper;
-
             if (leftBumper || rightBumper) {
 
                 String targetTagGroup = leftBumper

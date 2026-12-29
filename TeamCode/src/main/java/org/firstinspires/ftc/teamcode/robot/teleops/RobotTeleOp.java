@@ -1,7 +1,6 @@
 package org.firstinspires.ftc.teamcode.robot.teleops;
 
 import com.acmerobotics.dashboard.config.Config;
-import com.qualcomm.robotcore.hardware.CRServo;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 
@@ -40,11 +39,9 @@ public class RobotTeleOp extends LinearOpMode {
     public void runOpMode() {
 
         robot.init(hardwareMap, telemetry);
-        boolean servoShooters = (hardwareMap.tryGet(CRServo.class, "shooter1") != null
-                || hardwareMap.tryGet(CRServo.class, "shooter") != null)
-                && hardwareMap.tryGet(CRServo.class, "shooter2") != null;
-        String shooterStatus = servoShooters ? "Servo-port power (no RPM feedback)"
-                : "Open-loop power (check shooter port configuration)";
+        String shooterStatus = robot.shooter != null
+                ? "Servo-port power (no RPM feedback)"
+                : "Shooter 'shooter' not found in Robot Configuration";
 
         telemetry.addLine("==============================");
         telemetry.addLine("       ROBOT INITIALIZED");
@@ -94,7 +91,6 @@ public class RobotTeleOp extends LinearOpMode {
                 drive = MOVE_Y;
                 strafe = MOVE_X;
             } else if (leftBumper || rightBumper) {
-
                 String targetTagGroup = leftBumper
                         ? AprilTagVision.RED_AUDIENCE
                         : AprilTagVision.RED_SCORING;
@@ -183,7 +179,9 @@ public class RobotTeleOp extends LinearOpMode {
 
             // SHOOTER CONTROL (Right Trigger)
             boolean shootPressed = shooterTrigger > 0.05;
-            robot.shooter.update();
+            if (robot.shooter != null) {
+                robot.shooter.update();
+            }
             // Manual outtake takes priority over feeding the shooter.
             boolean manualIntake = intakeTrigger > 0.05;
             if (buttonX || (manualIntake && !intakeInDirection)) {
@@ -212,8 +210,10 @@ public class RobotTeleOp extends LinearOpMode {
 
             telemetry.addLine("------------------------------");
             telemetry.addData("Shooter Status", shooterStatus);
-            telemetry.addData("Shooter Power", "%.2f", robot.shooter.getMasterPower());
-            telemetry.addData("Shooter Rpm", "%.2f", robot.shooter.getPrimaryRPM());
+            if (robot.shooter != null) {
+                telemetry.addData("Shooter Power", "%.2f", robot.shooter.getMasterPower());
+                telemetry.addData("Shooter Rpm", "%.2f", robot.shooter.getPrimaryRPM());
+            }
 
             telemetry.addLine("------------------------------");
             telemetry.addData("Match Loader Servo (A)", matchLoaderDown ? "DOWN (90°)" : "UP (Rest)");
@@ -243,6 +243,8 @@ public class RobotTeleOp extends LinearOpMode {
     }
 
     private void stopShooter() {
-        robot.shooter.stop();
+        if (robot.shooter != null) {
+            robot.shooter.stop();
+        }
     }
 }
