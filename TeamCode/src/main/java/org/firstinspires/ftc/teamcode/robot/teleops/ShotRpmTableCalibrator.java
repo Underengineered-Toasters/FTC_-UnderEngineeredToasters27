@@ -164,7 +164,7 @@ public class ShotRpmTableCalibrator extends LinearOpMode {
                 lastOutputPower = (Math.abs(shooter.getMasterPower())
                         + Math.abs(shooter.getFollowerPower())) / 2.0;
 
-                if (gamepad1.x && !prevX) {
+                if (gamepad1.x && !prevX && running) {
                     if (!Double.isFinite(measuredRpm)) {
                         lastRecordedText = "Encoder RPM unavailable";
                     } else {
