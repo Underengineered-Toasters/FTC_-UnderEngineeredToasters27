@@ -59,7 +59,9 @@ abstract class HiveTipDetectionTeleOpBase extends LinearOpMode {
         Cell scoringCell = new Cell(scoringTagIds());
 
         telemetry.addLine(allianceName() + " hive aim test");
-        telemetry.addLine("Start in the red-side audience corner, facing the blue wall, turret forward.");
+        telemetry.addLine("Blue".equalsIgnoreCase(allianceName())
+                ? "Start in the far blue-wall corner, intake facing the audience, turret forward."
+                : "Start in the far red-wall corner, intake facing the audience, turret forward.");
         telemetry.addLine("Drive: Gamepad 1 sticks. X resets odometry X/Y. B resets X/Y and heading.");
         telemetry.addLine("The turret moves as soon as you press start.");
         telemetry.addData("Turret", robot.turretSystem.isAvailable() ? "ready" : "motor 'turret' not found");
@@ -67,7 +69,7 @@ abstract class HiveTipDetectionTeleOpBase extends LinearOpMode {
         telemetry.update();
         waitForStart();
         // Discard any nudge between init and start.
-        if (opModeIsActive()) robot.setPose(0, 0, 0);
+        if (opModeIsActive()) resetToStart(robot);
 
         boolean previousX = false;
         boolean previousB = false;
@@ -77,9 +79,12 @@ abstract class HiveTipDetectionTeleOpBase extends LinearOpMode {
             double turn = deadBand(gamepad1.right_stick_x);
             robot.drive(forward, strafe, turn);
 
-            if (gamepad1.x && !previousX) robot.resetOdometryXY();
+            if (gamepad1.x && !previousX) {
+                double[] start = startPose();
+                robot.setPose(start[0], start[1], robot.getHeadingRadians());
+            }
             previousX = gamepad1.x;
-            if (gamepad1.b && !previousB) robot.setPose(0, 0, 0);
+            if (gamepad1.b && !previousB) resetToStart(robot);
             previousB = gamepad1.b;
             robot.update();
 
@@ -146,6 +151,15 @@ abstract class HiveTipDetectionTeleOpBase extends LinearOpMode {
         robot.turretSystem.stopTurret();
         if (streamStarted) dashboard.stopCameraStream();
         robot.close();
+    }
+
+    private double[] startPose() {
+        return HiveTurretAim.startPose("Blue".equalsIgnoreCase(allianceName()));
+    }
+
+    private void resetToStart(Robot robot) {
+        double[] start = startPose();
+        robot.setPose(start[0], start[1], start[2]);
     }
 
     private static double deadBand(double value) {

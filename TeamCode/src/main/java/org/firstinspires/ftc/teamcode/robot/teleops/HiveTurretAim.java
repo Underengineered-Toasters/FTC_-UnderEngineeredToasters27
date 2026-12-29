@@ -20,6 +20,18 @@ public final class HiveTurretAim {
     public static double START_PIVOT_X = 4.0;
     public static double START_PIVOT_Y = 6.75;
 
+    /**
+     * TeleOp starts, as odometry values (pivot minus START_PIVOT), mirror images of each other.
+     * Red: red wall, far side from the audience, intake facing the audience.
+     * Blue: blue wall, far side from the audience, intake facing the audience.
+     */
+    public static double RED_START_X = 2.75;
+    public static double RED_START_Y = 133.25;
+    public static double RED_START_HEADING_DEG = -90.0;
+    public static double BLUE_START_X = 133.25;
+    public static double BLUE_START_Y = 133.25;
+    public static double BLUE_START_HEADING_DEG = -90.0;
+
     public static double RED_HIVE_X = 59.25;
     public static double BLUE_HIVE_X = 84.25;
     public static double AUDIENCE_CELL_Y = 53.42;
@@ -41,6 +53,12 @@ public final class HiveTurretAim {
     public static double TOLERANCE_DEG = 2.0;
 
     private HiveTurretAim() { }
+
+    /** Odometry {x, y, heading radians} where this alliance's TeleOp starts. */
+    public static double[] startPose(boolean blue) {
+        return blue ? new double[] {BLUE_START_X, BLUE_START_Y, Math.toRadians(BLUE_START_HEADING_DEG)}
+                : new double[] {RED_START_X, RED_START_Y, Math.toRadians(RED_START_HEADING_DEG)};
+    }
 
     public static boolean targetsAudienceCell(double odometryY) {
         // The audience cell until the turret has driven past it, then the scoring cell.

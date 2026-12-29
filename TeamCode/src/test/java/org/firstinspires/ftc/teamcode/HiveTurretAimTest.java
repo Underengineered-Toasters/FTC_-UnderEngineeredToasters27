@@ -43,4 +43,20 @@ public class HiveTurretAimTest {
         assertEquals(Math.signum(HiveTurretAim.power(-10, 0)),
                 Math.signum(HiveTurretAim.power(-170, 170)), EPS);
     }
+
+    @Test public void blueStartAimsAtTheBlueScoringCellToTheRight() {
+        double[] start = HiveTurretAim.startPose(true);
+        double[] pivot = HiveTurretAim.pivot(start[0], start[1]);
+        assertArrayEquals(new double[] {137.25, 140.0}, pivot, EPS);
+        assertEquals(-47.0, HiveTurretAim.robotRelativeDeg(pivot, HiveTurretAim.BLUE_HIVE_X,
+                HiveTurretAim.SCORING_CELL_Y, start[2]), 0.1);
+    }
+
+    @Test public void redStartMirrorsBlue() {
+        double[] start = HiveTurretAim.startPose(false);
+        double[] pivot = HiveTurretAim.pivot(start[0], start[1]);
+        assertArrayEquals(new double[] {6.75, 140.0}, pivot, EPS);
+        assertEquals(46.7, HiveTurretAim.robotRelativeDeg(pivot, HiveTurretAim.RED_HIVE_X,
+                HiveTurretAim.SCORING_CELL_Y, start[2]), 0.1);
+    }
 }

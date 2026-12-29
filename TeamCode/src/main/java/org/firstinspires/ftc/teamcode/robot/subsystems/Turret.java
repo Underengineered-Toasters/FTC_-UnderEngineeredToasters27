@@ -51,6 +51,7 @@ public class Turret {
         if (turretMotor != null && turretMotor.getMode() != DcMotor.RunMode.RUN_WITHOUT_ENCODER) {
             turretMotor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         }
+        restartWatchdog();
         drive(-TURRET_SPEED);
     }
 
@@ -58,6 +59,7 @@ public class Turret {
         if (turretMotor != null && turretMotor.getMode() != DcMotor.RunMode.RUN_WITHOUT_ENCODER) {
             turretMotor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         }
+        restartWatchdog();
         drive(TURRET_SPEED);
     }
 
@@ -81,6 +83,11 @@ public class Turret {
     /** Null while healthy. */
     public String getFault() {
         return fault;
+    }
+
+    /** Movement by hand controls must not be judged against the automatic aiming direction. */
+    private void restartWatchdog() {
+        watchdog.check(0.0, getCurrentPosition(), 0.0);
     }
 
     /** Unchecked, so the driver can still move the turret by hand controls. */
