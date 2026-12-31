@@ -3,12 +3,19 @@ package org.firstinspires.ftc.teamcode.robot.teleops;
 import com.acmerobotics.dashboard.FtcDashboard;
 import com.acmerobotics.dashboard.telemetry.MultipleTelemetry;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
+import com.qualcomm.robotcore.hardware.DcMotor;
+import com.qualcomm.robotcore.hardware.TouchSensor;
+import com.qualcomm.robotcore.util.ElapsedTime;
 import org.firstinspires.ftc.teamcode.robot.subsystems.Loader;
 import org.firstinspires.ftc.teamcode.robot.subsystems.Robot;
 
 /** Shared two-controller competition mapping; only Red/Blue subclasses are selectable. */
 public abstract class CompetitionTeleOpBase extends LinearOpMode {
     private static final double DEAD_BAND = .05, RPM_STEP = 100, HOLD_KP = .001, HOLD_MAX = .20;
+    private static final double TURRET_HOME_POWER = -0.30;
+    private static final double TURRET_HOME_TIMEOUT_SECONDS = 5.0;
+    private static final double TURRET_BACKOFF_POWER = 0.30;
+    private static final int TURRET_HOME_BACKOFF_TICKS = 1189;
     private final Robot robot = new Robot();
     private boolean ramp, loaderActive, auto, reversed, prevA, prevB, prevX1, prevY1, prevLoaderB2, prevY2, prevUp, prevDown;
     private double targetRpm = 2800;
@@ -21,16 +28,23 @@ public abstract class CompetitionTeleOpBase extends LinearOpMode {
         robot.init(hardwareMap, telemetry); robot.initOdometry(hardwareMap); turretHold = robot.turretSystem.getCurrentPosition();
         telemetry.addLine(alliance() + " competition controls ready");
         telemetry.addLine("Drive build: FL FWD, FR REV, BL REV, BR FWD + stick remap v2");
-        telemetry.update(); waitForStart();
+        telemetry.update();
+        boolean turretHomed = homeTurretDuringInit();
+        waitForStart();
         resetToStart();
         while (opModeIsActive()) {
             //corrected the function. if issue check wiring
             double turn = dead(gamepad1.right_stick_x);
-            double strafe = dead(-gamepad1.left_stick_y);
-            double forward = dead(-gamepad1.left_stick_x);
+            double strafe = dead(gamepad1.left_stick_x);
+            double forward = dead(-gamepad1.left_stick_y);
             robot.drive(forward, strafe, turn);
             telemetry.addData("Drive", "Fwd: %.2f, strafe: %.2f, turn: %.2f", forward, strafe, turn);
 
+            double sideRollerPower = gamepad1.dpad_up == gamepad1.dpad_down ? 0.0
+                    : gamepad1.dpad_up ? Robot.SIDE_ROLLER_POWER : -Robot.SIDE_ROLLER_POWER;
+            robot.setSideRollerPower(sideRollerPower);
+            telemetry.addData("Side roller G1 D-pad up/down", "power %.2f%s", sideRollerPower,
+                    robot.sideRoller == null ? " (CRServo 'sideRoller' not mapped)" : "");
             boolean intakeActive = gamepad1.left_trigger > DEAD_BAND || gamepad1.right_trigger > DEAD_BAND;
             // Gamepad 2 B toggles the loader CRServo between stopped and active power.
             if (gamepad2.b && !prevLoaderB2) {
@@ -87,8 +101,57 @@ public abstract class CompetitionTeleOpBase extends LinearOpMode {
             telemetry.addData("Hive tracking G2 X", !tracking ? "OFF" : robot.isOdometryReady() ? "ON (" + alliance() + ")" : "OFF: no odometry");
             telemetry.addData("Automatic G2 Y", auto ? "ON" : "OFF"); telemetry.update();
         }
-        robot.drive(0, 0, 0); robot.intakeSystem.stopIntake(); robot.loaderSystem.setPower(Loader.REST_POWER); if (robot.shooter != null) robot.shooter.stop(); robot.turretSystem.stopTurret(); robot.close();
+        robot.drive(0, 0, 0); robot.setSideRollerPower(0.0); robot.intakeSystem.stopIntake(); robot.loaderSystem.setPower(Loader.REST_POWER); if (robot.shooter != null) robot.shooter.stop(); robot.turretSystem.stopTurret(); robot.close();
     }
+    private boolean homeTurretDuringInit() {
+        DcMotor turret = hardwareMap.tryGet(DcMotor.class, "turret");
+        TouchSensor mag = hardwareMap.tryGet(TouchSensor.class, "mag");
+        if (turret == null || mag == null) {
+            telemetry.addLine("Turret homing unavailable: turret or mag not configured.");
+            telemetry.update();
+            return false;
+        }
+        turret.setPower(0.0);
+        turret.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+        ElapsedTime timer = new ElapsedTime();
+        boolean homed = mag.isPressed();
+        if (!homed) {
+            timer.reset();
+            while (opModeInInit() && !isStopRequested() && !mag.isPressed()
+                    && timer.seconds() < TURRET_HOME_TIMEOUT_SECONDS) {
+                turret.setPower(TURRET_HOME_POWER);
+                telemetry.addData("Turret homing", "seeking mag %.1f / %.1f s",
+                        timer.seconds(), TURRET_HOME_TIMEOUT_SECONDS);
+                telemetry.update();
+                idle();
+            }
+            turret.setPower(0.0);
+            homed = mag.isPressed();
+        }
+        if (homed) {
+            turret.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
+            turret.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+            while (opModeInInit() && !isStopRequested()
+                    && Math.abs(turret.getCurrentPosition()) < TURRET_HOME_BACKOFF_TICKS) {
+                turret.setPower(-Math.signum(TURRET_HOME_POWER) * TURRET_BACKOFF_POWER);
+                telemetry.addData("Turret backoff", "%d / %d ticks",
+                        Math.abs(turret.getCurrentPosition()), TURRET_HOME_BACKOFF_TICKS);
+                telemetry.update();
+                idle();
+            }
+            turret.setPower(0.0);
+            homed = opModeInInit() && !isStopRequested()
+                    && Math.abs(turret.getCurrentPosition()) >= TURRET_HOME_BACKOFF_TICKS;
+            if (homed) {
+                turret.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
+                turret.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+            }
+        }
+        telemetry.addData("Turret homing", homed ? "SUCCESS" : "FAILED; turret remains unzeroed");
+        telemetry.update();
+        return homed;
+    }
+
     /** Points the turret at this alliance's hive using odometry. */
     private void trackHive() {
         double x = robot.getFieldX(), y = robot.getFieldY();

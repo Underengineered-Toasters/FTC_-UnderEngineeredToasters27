@@ -9,6 +9,7 @@ import com.pedropathing.revhub.localizers.PinpointLocalizer;
 import com.qualcomm.hardware.rev.RevHubOrientationOnRobot;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
+import com.qualcomm.robotcore.hardware.CRServo;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.hardware.IMU;
 import com.qualcomm.robotcore.hardware.Servo;
@@ -38,6 +39,9 @@ public class Robot {
 
     // Flower ramp servo configured as "flowerRamp".
     public Servo flowerRampServo1;
+    public CRServo sideRoller;
+    public static volatile double SIDE_ROLLER_POWER = 1.0;
+
     public TouchSensor flowerTouchSensor;
     // Servo position is normalized from 0.0 to 1.0 across approximately 180 degrees.
     // The new rest position is 90 degrees from the old 0.00 position. Deploying moves
@@ -110,6 +114,8 @@ public class Robot {
         initDriveAndOdometry(hardwareMap);
 
         initMatchLoader(hardwareMap);
+        sideRoller = hardwareMap.tryGet(CRServo.class, "sideRoller");
+        if (sideRoller != null) sideRoller.setPower(0.0);
 
         // Optional mechanisms (intake / shooters / turret). Each is initialized only if its
         // hardware exists in the current robot configuration. Wrapped individually so a missing
@@ -351,6 +357,12 @@ public class Robot {
 
         leftPower = (fl + bl) / 2.0;
         rightPower = (fr + br) / 2.0;
+    }
+
+    public void setSideRollerPower(double power) {
+        if (sideRoller != null) {
+            sideRoller.setPower(Math.max(-1.0, Math.min(1.0, power)));
+        }
     }
 
     public void setMatchLoaderDown(boolean down) {

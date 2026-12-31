@@ -20,11 +20,11 @@ public final class Constants {
     private Constants() { }
 
     /** Safety switch for generated autonomous paths. Set true only after confirming localization. */
-    public static final boolean AUTONOMOUS_ARMED = true;
+    public static final boolean AUTONOMOUS_ARMED = false;
 
     // Pedro autonomous only. Disabling the shooter or intake prevents shot feeding.
-    public static final boolean ENABLE_SHOOTER = false;
-    public static final boolean ENABLE_INTAKE = false;
+    public static final boolean ENABLE_SHOOTER = true;
+    public static final boolean ENABLE_INTAKE = true;
     public static final boolean ENABLE_TURRET = true;
 
     public static MecanumConfig drivetrainConfig = new MecanumConfig(c -> {
