@@ -23,11 +23,11 @@ public class EncoderDualShooterSubsystem {
     // If motor pulley has 30 teeth and wheel pulley has 15 teeth, ratio is (30.0 / 15.0) = 2.0 (speed-up).
     public static double GEAR_RATIO_WHEEL_OVER_MOTOR = 1.0;
 
-    // PLACEHOLDER PIDF gains: tune on the robot with the flywheel unloaded first.
-    public static double kF = 0.0 / ((MAX_MOTOR_RPM / 60.0) * TICKS_PER_REV);
-    public static double kP = 0.0;
-    public static double kI = 0.0;
+    // Shared with ShotRpmTableCalibrator: RPM-space PID plus calibrated feedforward.
+    public static double kP = 0.003;
+    public static double kI = 0.00009;
     public static double kD = 0.0;
+    public static double MAX_I_ACCUM = 2000.0;
     public static double kfScale = 1.0;
 
     private double targetWheelRPM = 0.0;
@@ -38,9 +38,7 @@ public class EncoderDualShooterSubsystem {
     // These values are coming from the Open Loop Power test
     // Sorted ascending by wheel RPM: { wheelRPM, motorPower }
     private static final double[][] FEED_FORWARD_TABLE = {
-            { 2200.0, 0.50 },
-            { 2800.0, 0.65 },
-            { 3400.0, 0.80 }
+            { 0.0, 0.0 }, { 2800.0, 0.594 }, { 3000.0, 0.631 }
     };
 
     public void setTuningGains(double p, double i, double d, double ffScale) {
@@ -139,19 +137,14 @@ public class EncoderDualShooterSubsystem {
 
         double targetMotorRPM = Math.min(targetWheelRPM / gearRatio, MAX_MOTOR_RPM);
 
-        // Current motor speed from master encoder
-        double currentMotorTicksPerSec = Math.abs(masterMotor.getVelocity());
-        double targetMotorTicksPerSec = (targetMotorRPM / 60.0) * TICKS_PER_REV;
-
-        double error = targetMotorTicksPerSec - currentMotorTicksPerSec;
-
-        // PID Loop
-        integralSum += error * dt;
-        integralSum = Math.max(-500.0, Math.min(500.0, integralSum));
+        double targetRpm = targetMotorRPM;
+        double measuredRpm = Math.abs(masterMotor.getVelocity()) / TICKS_PER_REV * 60.0;
+        double error = targetRpm - measuredRpm;
+        integralSum = Math.max(-MAX_I_ACCUM, Math.min(MAX_I_ACCUM, integralSum + error * dt));
         double derivative = (error - lastError) / dt;
-        double feedforward = targetMotorTicksPerSec * kF * kfScale;
-        double pidOutput = (kP * error) + (kI * integralSum) + (kD * derivative);
-        double motorPower = Math.max(0.0, Math.min(1.0, feedforward + pidOutput));
+        double feedforward = lookupFeedForwardPower(targetRpm);
+        double motorPower = Math.max(0.0, Math.min(1.0,
+                feedforward + kP * error + kI * integralSum + kD * derivative));
 
         if (targetWheelRPM == 0.0) {
             masterMotor.setPower(0.0);

@@ -11,7 +11,9 @@ import com.pedropathing.paths.Path;
 import com.pedropathing.revhub.drivetrains.Mecanum;
 import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
+import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
+import com.qualcomm.robotcore.hardware.TouchSensor;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.teamcode.pedro.Constants;
@@ -48,6 +50,9 @@ public abstract class PedroAutonomousBase extends LinearOpMode {
 
     protected boolean driveOnly() { return false; }
 
+    /** Per-routine turret clearance from the mag switch, in encoder ticks. */
+    protected int turretHomeBackoffTicks() { return 1189; }
+
     /** Called during INIT only for drive-only routines. */
     protected void onDriveOnlyInit() {
         telemetry.addLine("Drive-only test");
@@ -71,6 +76,13 @@ public abstract class PedroAutonomousBase extends LinearOpMode {
         if (!driveOnly()) {
             mechanisms = new AutoMechanisms(hardwareMap, alliance());
         }
+        if (!driveOnly() && !homeTurretDuringInit()) {
+            telemetry.addLine("AUTO ABORTED: turret homing failed.");
+            telemetry.update();
+            follower.stop();
+            if (mechanisms != null) mechanisms.stop();
+            return;
+        }
         String abortReason;
         try {
             abortReason = runArmed();
@@ -89,6 +101,56 @@ public abstract class PedroAutonomousBase extends LinearOpMode {
             telemetry.update();
             idle();
         }
+    }
+
+    private boolean homeTurretDuringInit() {
+        DcMotor turret = hardwareMap.tryGet(DcMotor.class, "turret");
+        TouchSensor mag = hardwareMap.tryGet(TouchSensor.class, "mag");
+        if (turret == null || mag == null) return true;
+        turret.setPower(0.0);
+        turret.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+        ElapsedTime timer = new ElapsedTime();
+        boolean homed = mag.isPressed();
+        if (!homed) {
+            timer.reset();
+            while (opModeInInit() && !isStopRequested() && !mag.isPressed()
+                    && timer.seconds() < 5.0) {
+                turret.setPower(-0.30);
+                telemetry.addData("Turret homing", "seeking mag %.1f / 5.0 s", timer.seconds());
+                telemetry.update();
+                idle();
+            }
+            turret.setPower(0.0);
+            homed = mag.isPressed();
+        }
+        if (!homed) return false;
+        turret.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
+        turret.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+        int requestedBackoffTicks = turretHomeBackoffTicks();
+        int backoffTicks = Math.max(-1189, Math.min(1189, requestedBackoffTicks));
+        int backoffDirection = Integer.compare(backoffTicks, 0);
+        int backoffTarget = Math.abs(backoffTicks);
+        ElapsedTime backoffTimer = new ElapsedTime();
+        backoffTimer.reset();
+        while (opModeInInit() && !isStopRequested()
+                && backoffDirection != 0
+                && Math.abs(turret.getCurrentPosition()) < backoffTarget
+                && backoffTimer.seconds() < 5.0) {
+            turret.setPower(0.30 * backoffDirection);
+            telemetry.addData("Turret backoff", "%d / %d ticks",
+                    Math.abs(turret.getCurrentPosition()), backoffTarget);
+            telemetry.update();
+            idle();
+        }
+        turret.setPower(0.0);
+        boolean backedOff = opModeInInit() && !isStopRequested()
+                && backoffDirection != 0
+                && Math.abs(turret.getCurrentPosition()) >= backoffTarget;
+        if (backedOff) {
+            turret.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
+            turret.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+        }
+        return backedOff;
     }
 
     private DcMotorEx[] getDiagnosticMotors() {

@@ -30,6 +30,7 @@ public class BlueAutonomousOne extends PedroAutonomousBase {
     @Override protected Pose startPose() { return start; }
     // At INIT the shooter points 90 degrees clockwise from robot forward.
     @Override protected double turretZeroOffsetDeg() { return -90.0;}
+    @Override protected int turretHomeBackoffTicks() { return -96; }
 
     @Override
     protected Command autoRoutine() {

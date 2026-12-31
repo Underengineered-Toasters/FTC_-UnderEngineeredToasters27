@@ -234,7 +234,7 @@ public class DualShooterTestTeleOp extends LinearOpMode {
                 telemetry.addData("Measured speed", "%.0f RPM", shooter.getCurrentWheelRPM());
                 telemetry.addData("Master speed", "%.0f RPM", shooter.getMasterWheelRPM());
                 telemetry.addData("Follower speed", "%.0f RPM", shooter.getFollowerWheelRPM());
-                telemetry.addData("kF", "%.7f", EncoderDualShooterSubsystem.kF);
+                telemetry.addData("Feedforward scale", "%.3f", EncoderDualShooterSubsystem.kfScale);
                 telemetry.addData("kP", "%.7f", EncoderDualShooterSubsystem.kP);
                 telemetry.addData("kI", "%.7f", EncoderDualShooterSubsystem.kI);
                 telemetry.addData("kD", "%.7f", EncoderDualShooterSubsystem.kD);
@@ -253,7 +253,6 @@ public class DualShooterTestTeleOp extends LinearOpMode {
                     packet.put("followerPower", shooter.getFollowerPower());
                     packet.put("burstStatus", burstStatus);
                     packet.put("burstBallsRemaining", burstBallsRemaining);
-                    packet.put("kF", EncoderDualShooterSubsystem.kF);
                     packet.put("kP", EncoderDualShooterSubsystem.kP);
                     packet.put("kI", EncoderDualShooterSubsystem.kI);
                     packet.put("kD", EncoderDualShooterSubsystem.kD);

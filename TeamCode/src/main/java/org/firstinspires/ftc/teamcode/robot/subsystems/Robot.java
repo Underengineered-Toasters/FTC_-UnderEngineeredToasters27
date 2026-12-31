@@ -33,6 +33,7 @@ public class Robot {
     // Dual shooter motor subsystems
 
     public ShooterSubsystem shooter;
+    public EncoderDualShooterSubsystem dualShooter;
 
     // 360-Degree Turret Motor & Limit Switch
     public Turret turretSystem = new Turret(); // Motor ("turret") & Limit Switch ("mag")
@@ -40,6 +41,7 @@ public class Robot {
     // Flower ramp servo configured as "flowerRamp".
     public Servo flowerRampServo1;
     public CRServo sideRoller;
+    public CRServo sideRoller2;
     public static volatile double SIDE_ROLLER_POWER = 1.0;
 
     public TouchSensor flowerTouchSensor;
@@ -115,12 +117,15 @@ public class Robot {
 
         initMatchLoader(hardwareMap);
         sideRoller = hardwareMap.tryGet(CRServo.class, "sideRoller");
+        sideRoller2 = hardwareMap.tryGet(CRServo.class, "sideRoller2");
         if (sideRoller != null) sideRoller.setPower(0.0);
+        if (sideRoller2 != null) sideRoller2.setPower(0.0);
 
         // Optional mechanisms (intake / shooters / turret). Each is initialized only if its
         // hardware exists in the current robot configuration. Wrapped individually so a missing
         // device never stops the drivetrain + odometry OpModes from starting.
-        shooter = ShooterSubsystem.tryCreateServoShooter(hardwareMap);
+        dualShooter = EncoderDualShooterSubsystem.tryCreate(hardwareMap, false);
+        shooter = dualShooter == null ? ShooterSubsystem.tryCreateServoShooter(hardwareMap) : null;
         try { intakeSystem.init(hardwareMap); }  catch (Exception e) { }
         try { loaderSystem.init(hardwareMap, telemetry); } catch (Exception e) {
             telemetry.addData("Loader issue:", e.getMessage());
@@ -360,9 +365,9 @@ public class Robot {
     }
 
     public void setSideRollerPower(double power) {
-        if (sideRoller != null) {
-            sideRoller.setPower(Math.max(-1.0, Math.min(1.0, power)));
-        }
+        double clipped = Math.max(-1.0, Math.min(1.0, power));
+        if (sideRoller != null) sideRoller.setPower(clipped);
+        if (sideRoller2 != null) sideRoller2.setPower(clipped);
     }
 
     public void setMatchLoaderDown(boolean down) {

@@ -43,8 +43,9 @@ public abstract class CompetitionTeleOpBase extends LinearOpMode {
             double sideRollerPower = gamepad1.dpad_up == gamepad1.dpad_down ? 0.0
                     : gamepad1.dpad_up ? Robot.SIDE_ROLLER_POWER : -Robot.SIDE_ROLLER_POWER;
             robot.setSideRollerPower(sideRollerPower);
-            telemetry.addData("Side roller G1 D-pad up/down", "power %.2f%s", sideRollerPower,
-                    robot.sideRoller == null ? " (CRServo 'sideRoller' not mapped)" : "");
+            telemetry.addData("Side rollers G1 D-pad up/down", "power %.2f | roller1 %s | roller2 %s",
+                    sideRollerPower, robot.sideRoller == null ? "NOT MAPPED" : "mapped",
+                    robot.sideRoller2 == null ? "NOT MAPPED" : "mapped");
             boolean intakeActive = gamepad1.left_trigger > DEAD_BAND || gamepad1.right_trigger > DEAD_BAND;
             // Gamepad 2 B toggles the loader CRServo between stopped and active power.
             if (gamepad2.b && !prevLoaderB2) {
@@ -59,7 +60,8 @@ public abstract class CompetitionTeleOpBase extends LinearOpMode {
             if (gamepad1.y && !prevY1) {
                 reversed = !reversed;
                 robot.intakeSystem.setReversed(reversed);
-                if (robot.shooter != null) robot.shooter.setReversed(reversed);
+                if (robot.dualShooter != null) robot.dualShooter.setReverse(reversed);
+                else if (robot.shooter != null) robot.shooter.setReversed(reversed);
             }
             prevY1 = gamepad1.y;
             robot.intakeSystem.setRunning(intakeActive);
@@ -72,8 +74,16 @@ public abstract class CompetitionTeleOpBase extends LinearOpMode {
             else if (gamepad2.dpad_right) { robot.turretSystem.rotateRight(); turretHold = robot.turretSystem.getCurrentPosition(); }
             else if (tracking && robot.isOdometryReady()) { trackHive(); turretHold = robot.turretSystem.getCurrentPosition(); }
             else if (auto) holdTurret(); else robot.turretSystem.stopTurret();
-            if (robot.shooter != null && (gamepad2.a || auto)) { robot.shooter.setTargetRPM(targetRpm); robot.shooter.update(); }
-            else if (robot.shooter != null) robot.shooter.stop();
+            boolean shooterRequested = gamepad1.right_bumper;
+            if (robot.dualShooter != null) {
+                robot.dualShooter.setTargetRPM(shooterRequested ? targetRpm : 0.0);
+                robot.dualShooter.update();
+            } else if (robot.shooter != null && shooterRequested) {
+                robot.shooter.setTargetRPM(targetRpm);
+                robot.shooter.update();
+            } else if (robot.shooter != null) {
+                robot.shooter.stop();
+            }
             robot.update();
             telemetry.addData("Flower ramp G1 A", ramp ? "DEPLOYED" : "RETRACTED");
             telemetry.addData("flowerRamp deployed / retracted", "%.3f / %.3f",
@@ -101,7 +111,7 @@ public abstract class CompetitionTeleOpBase extends LinearOpMode {
             telemetry.addData("Hive tracking G2 X", !tracking ? "OFF" : robot.isOdometryReady() ? "ON (" + alliance() + ")" : "OFF: no odometry");
             telemetry.addData("Automatic G2 Y", auto ? "ON" : "OFF"); telemetry.update();
         }
-        robot.drive(0, 0, 0); robot.setSideRollerPower(0.0); robot.intakeSystem.stopIntake(); robot.loaderSystem.setPower(Loader.REST_POWER); if (robot.shooter != null) robot.shooter.stop(); robot.turretSystem.stopTurret(); robot.close();
+        robot.drive(0, 0, 0); robot.setSideRollerPower(0.0); robot.intakeSystem.stopIntake(); robot.loaderSystem.setPower(Loader.REST_POWER); if (robot.shooter != null) robot.shooter.stop(); if (robot.dualShooter != null) robot.dualShooter.stop(); robot.turretSystem.stopTurret(); robot.close();
     }
     private boolean homeTurretDuringInit() {
         DcMotor turret = hardwareMap.tryGet(DcMotor.class, "turret");

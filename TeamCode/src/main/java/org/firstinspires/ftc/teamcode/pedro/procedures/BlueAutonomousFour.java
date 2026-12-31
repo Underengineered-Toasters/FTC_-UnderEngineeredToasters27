@@ -27,6 +27,7 @@ public class BlueAutonomousFour extends PedroAutonomousBase {
 
 
     @Override protected AutoAim.Alliance alliance() { return AutoAim.Alliance.BLUE; }
+    @Override protected int turretHomeBackoffTicks() { return -96; }
     @Override protected Pose startPose() { return start; }
     // At INIT the shooter points 90 degrees clockwise from robot forward.
     @Override protected double turretZeroOffsetDeg() { return -90.0; }
